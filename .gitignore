@@ -8,6 +8,12 @@ Thumbs.db
 !.env.example
 .claude/settings.local.json
 
+# Dane klienta (brief, mapowanie) — tylko lokalnie, nie trafiają na GitHub
+klient/
+
+# Worktree sesji Claude
+.claude/worktrees/
+
 # Zależności i buildy
 node_modules/
 dist/
