@@ -1,0 +1,23 @@
+# System
+.DS_Store
+Thumbs.db
+
+# Sekrety i lokalne ustawienia
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Zależności i buildy
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+.turbo/
+coverage/
+
+# Logi i edytory
+*.log
+.vscode/
+.idea/
