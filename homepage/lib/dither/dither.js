@@ -33,6 +33,7 @@ export const DEFAULTS = {
   // top wash (haze) and bottom fade, applied before the dither so the dither fades with them
   topColor: "#f4f1ee", topSize: 0, topStrength: 0,
   bottomColor: "#0d0604", bottomSize: 0.35, bottomStrength: 0.9,
+  washAll: 0,             // 0..1: mix the whole frame toward topColor before the dither (e.g. to dissolve into a light section)
   // ---- motion (all in image UV, 0..1). Drive the *Offset / flowTime fields every frame from your page.
   overscan: 0,                       // extra zoom so parallax never shows the image edge (e.g. 0.03)
   parallaxX: 0, parallaxY: 0,        // whole-image shift
@@ -72,7 +73,7 @@ uniform vec2 uRes, uImgSize;
 uniform float uDpr, uPixel, uMatrix, uLevels, uSpread, uMix, uMode;
 uniform float uBright, uContrast, uSat, uGamma;
 uniform vec2 uFocus; uniform float uZoom;
-uniform vec3 uTopCol, uBotCol; uniform float uTopSize, uTopStr, uBotSize, uBotStr;
+uniform vec3 uTopCol, uBotCol; uniform float uTopSize, uTopStr, uBotSize, uBotStr, uWashAll;
 uniform vec3 uPal[16];
 uniform float uPalN, uAmount;
 uniform float uOverscan; uniform vec2 uParallax;
@@ -198,7 +199,8 @@ vec3 washes(vec3 c, float y){
   float t = uTopSize > 0. ? (1. - smoothstep(0., uTopSize, y)) * uTopStr : 0.;
   c = mix(c, uTopCol, t);
   float b = uBotSize > 0. ? smoothstep(1. - uBotSize, 1., y) * uBotStr : 0.;
-  return mix(c, uBotCol, b);
+  c = mix(c, uBotCol, b);
+  return mix(c, uTopCol, uWashAll);
 }
 
 void main(){
@@ -298,7 +300,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uWashAll"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -338,6 +340,7 @@ export function createDither(canvas, initial = {}) {
     gl.uniform4f(U.uCore, P.coreX, P.coreY, P.coreRX, P.coreRY || P.coreRX);
     gl.uniform1f(U.uCoreEvo, P.coreEvolve);
     gl.uniform1f(U.uCoreShade, P.coreShade);
+    gl.uniform1f(U.uWashAll, P.washAll);
     gl.uniform1f(U.uBright, P.brightness);
     gl.uniform1f(U.uContrast, P.contrast);
     gl.uniform1f(U.uSat, P.saturation);
@@ -360,12 +363,12 @@ export function createDither(canvas, initial = {}) {
   function refreshPalette() {
     const k = params.autoPalette | 0;
     const key = [k, params.brightness, params.contrast, params.saturation, params.gamma,
-      params.topStrength > 0 && params.topColor, params.bottomStrength > 0 && params.bottomColor].join("|");
+      (params.topStrength > 0 || params.washAll > 0) && params.topColor, params.bottomStrength > 0 && params.bottomColor].join("|");
     if (!imgEl || k < 2 || key === autoFor) return;
     autoFor = key; autoPal = extractPalette(imgEl, k, params);
     // the washes add colours the image does not have: give the dither somewhere to land
     if (params.bottomStrength > 0) autoPal.push(params.bottomColor);
-    if (params.topStrength > 0) autoPal.push(params.topColor);
+    if (params.topStrength > 0 || params.washAll > 0) autoPal.push(params.topColor);
     autoPal = autoPal.slice(0, 16);
   }
 
