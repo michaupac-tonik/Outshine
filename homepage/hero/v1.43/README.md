@@ -31,3 +31,25 @@ Michał: remove the line over the logos, even out the space over and under the n
 - **Nav spacing:** 16px over the nav and 16px from the nav to its hairline (before: 20 over, 10 under). The card hangs 8px under the hairline.
 - **Buttons:** all buttons and the nav pills are now 36px tall (were 40), with padding `0 7px 0 16px`. The 22px gold circle stays.
 - Measured at 1280, 1440 and 1920: the spacing is even at every width, and the CTA, the pills and "See results" are 36px.
+
+## v1.43d · Thicker nav line, staged reveal
+
+Michał: a thicker line under the nav, and a reveal in which the elements arrive one after another, in sync.
+
+- **Nav line:** 2px (was 1.5px), the same as the button outline.
+- **One clock.** The logo still arrives with the light (`--ui`). The rest waits hidden until the dawn passes 55% (about 3s after load), then follows one timeline, in seconds from that moment. All steps use the same easing, `cubic-bezier(.16, 1, .3, 1)`.
+
+| t (s) | element | motion |
+|---|---|---|
+| 0 | nav line | draws from the logo's edge to the right (1.2s) |
+| 0.15–0.36 | nav links, 70ms apart | fade, down from 6px |
+| 0.35–0.59 | H1 line 1, word by word, 80ms apart | fade, up from 0.35em, out of a 6px blur |
+| 0.45 | "Talk to an expert" | as the links |
+| 0.8 | H1 line 2 (Redaction) | letters fade in as they develop from Redaction 100 |
+| 1.15 / 1.27 | lede paragraphs | fade, up from 12px |
+| 1.45 | "See results" | as the lede |
+| 1.6–1.95 | client logos, left to right, 50ms apart | fade, up from 8px |
+| 2.0–2.16 | partner status | as the logos |
+
+- The whole sequence lasts about 3s. Web Animations, so it never fights the hover transitions. Reduced motion: everything appears with the light, without motion. Replaying the dawn replays the reveal.
+- Final positions are the same as in v1.43c (1440: the H1 at 142/286, the lede at 286/438).
