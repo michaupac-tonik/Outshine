@@ -22,3 +22,12 @@ Michał: the open menu as a card of its own with round corners, a translucent bu
 - **Nav links.** Hover and the open menu's link get a translucent pill: 40px, white at 14%, 0.45s ease. It replaces the underline.
 - **Line over the logos** has no end ticks.
 - Measured at 1280, 1440 and 1920. Card heights: Services 403, How we work 160 (180 at 1280, where its notes wrap to 3 lines), About 326.
+
+## v1.43c · Even nav spacing, 36px buttons
+
+Michał: remove the line over the logos, even out the space over and under the nav, and make the buttons a little lower.
+
+- **Line over the logos:** removed.
+- **Nav spacing:** 16px over the nav and 16px from the nav to its hairline (before: 20 over, 10 under). The card hangs 8px under the hairline.
+- **Buttons:** all buttons and the nav pills are now 36px tall (were 40), with padding `0 7px 0 16px`. The 22px gold circle stays.
+- Measured at 1280, 1440 and 1920: the spacing is even at every width, and the CTA, the pills and "See results" are 36px.

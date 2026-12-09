@@ -68,8 +68,8 @@
     --ink: #212121;                               /* moodboard Shared DNA: ink */
     --cream: #F8F6F0;                             /* moodboard Shared DNA: cream */
     --light: #f4f1ee;
-    --nav-h: 40px;
-    --nav-top: 20px;
+    --nav-h: 36px;                                /* v1.43c (Michał): buttons 40 → 36px, so they crowd the nav less */
+    --nav-top: 16px;                              /* v1.43c: the same space over the nav as between the nav and its hairline */
     --nav-pad: clamp(16px, 1.7vw, 32px);
     --ui: 0;                                      /* 0..1, set by the dawn: the UI arrives with the light */
     --t-l: 400 22px/1.3 "Hanken", system-ui, sans-serif;
@@ -77,10 +77,10 @@
     --t-s: 400 14px/1.45 "Hanken", system-ui, sans-serif;
   }
 
-  /* ---- Buttons: one shape (rounded, 40px, the nav height), two weights.
+  /* ---- Buttons: one shape (rounded, the nav height: 36px since v1.43c), two weights.
      Primary = filled cream with ink type (only "Talk to an expert", in the nav).
      Secondary = a hairline outline in the current colour ("See results" in the hero). */
-  .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 9px 0 18px; border-radius: 999px;
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: var(--nav-h); padding: 0 7px 0 16px; border-radius: 999px;
          font: var(--t-s); text-decoration: none; white-space: nowrap; cursor: pointer;
          transition: background-color .25s, color .25s, border-color .25s; }
 
@@ -131,18 +131,18 @@
   .nav a, .nav button { font: inherit; color: inherit; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
   .logo { justify-self: start; display: flex; color: var(--gold); transition: color .3s; }
   .logo svg { display: block; width: 128px; height: auto; }
-  /* v1.43b (after solidroad.com): a link's hover is a translucent pill the shape of a button (40px) */
+  /* v1.43b (after solidroad.com): a link's hover is a translucent pill the shape of a button (the button height) */
   .links { display: flex; gap: 4px; }
   .links a, .links button { position: relative; display: inline-flex; align-items: center; gap: 7px; height: var(--nav-h);
     padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, 0); transition: background-color .45s var(--mm-ease); }
   .links a:hover, .links button:hover, .links button[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
   html.nav-dark .links a:hover, html.nav-dark .links button:hover { background: rgba(33, 33, 33, .06); }
   /* v1.43b: a hairline under the nav on the page margins, like the one over the logos */
-  .nav::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 1.5px; background: rgba(255, 255, 255, .36); transition: background-color .3s; }
+  .nav::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--nav-top)); height: 1.5px; background: rgba(255, 255, 255, .36); transition: background-color .3s; }
   html.nav-dark .nav::after { background: rgba(33, 33, 33, .14); }
   .chev { width: 8px; height: 8px; margin-left: -1px; opacity: .8; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
   .links button[aria-expanded="true"] .chev { transform: rotate(180deg); }
-  .nav .cta { justify-self: end; padding: 0 9px 0 18px; background: var(--cream); color: var(--ink); }   /* beats the nav's link reset */
+  .nav .cta { justify-self: end; padding: 0 7px 0 16px; background: var(--cream); color: var(--ink); }   /* beats the nav's link reset */
   html.nav-dark .nav .cta { background: var(--ink); color: var(--cream); --fill: #F8F6F0; --fill-text: var(--ink); }
   .nav :focus-visible { outline: 1px solid currentColor; outline-offset: 6px; }
   /* ---- The O is the sun (moodboard: "Sun = the gold logo circle. The only light source in every scene").
@@ -166,7 +166,7 @@
   /* v1.43b (Michał): the open menu is a card of its own with round corners, hanging under the nav's hairline
      on the page margins. It opens like Solidroad's (from 96% and transparent, from its top edge); between menus
      it keeps its place and only morphs its height. */
-  .mega { position: fixed; z-index: 5; top: calc(var(--nav-top) + var(--nav-h) + 18px); left: var(--nav-pad); right: var(--nav-pad);
+  .mega { position: fixed; z-index: 5; top: calc(2 * var(--nav-top) + var(--nav-h) + 10px); left: var(--nav-pad); right: var(--nav-pad);
           color: var(--ink); background: var(--cream); border-radius: 20px; overflow: hidden;
           box-shadow: 0 24px 60px -20px rgba(18, 12, 6, .45);
           height: var(--mh, 0px); opacity: 0; transform: translateY(-6px) scale(.96); transform-origin: 50% 0; visibility: hidden;
@@ -259,7 +259,7 @@
      the client logos over the left, the three results on the right. */
   .foot { position: absolute; left: var(--nav-pad); right: var(--nav-pad); bottom: clamp(20px, 3.2vh, 34px);
           display: flex; align-items: center; justify-content: space-between; gap: 48px;
-          padding-top: clamp(18px, 2.6vh, 26px); border-top: 1.5px solid rgba(255, 255, 255, .36); }
+          }   /* v1.43c (Michał): no hairline over the logos */
   /* v1.43b (Michał): no end ticks on the hairline */
   /* v1.32 (Michał): the right end closes the bar with the agency's partner status, from the badges in the
      outshine.com footer. Set as text in S (the official badges are full-colour and must not be recoloured):
