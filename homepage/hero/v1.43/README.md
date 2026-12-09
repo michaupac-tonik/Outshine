@@ -53,3 +53,17 @@ Michał: a thicker line under the nav, and a reveal in which the elements arrive
 
 - The whole sequence lasts about 3s. Web Animations, so it never fights the hover transitions. Reduced motion: everything appears with the light, without motion. Replaying the dawn replays the reveal.
 - Final positions are the same as in v1.43c (1440: the H1 at 142/286, the lede at 286/438).
+
+## v1.43e · Proof strip in the flight, gold O, compact nav
+
+Michał: a gold O on logo hover, use the quote's moment for the structure's proof strip, the nav turning ink in sync with it, and a lower nav while scrolling.
+
+- **Logo.** The O is its own path. On hover it turns gold, the sun it started as (0.45s).
+- **02 Proof strip** (structure v3.11) replaces the quote during the flight, in ink over the bright cloud:
+  - a lead line (draft copy);
+  - three facts, each over a 2px rule: 21 B2B SaaS and AI clients · 16 years in digital advertising · ~70% more pipeline YoY for Airbyte. Numbers are Hanken 400 at 44–72px, captions S 14.
+  - The facts come from `klient/mapa-klienta.md`. The logos stay in the hero's proof bar, so they are not repeated here.
+- **Driven by the scroll.** The parts arrive in turn (lead, then the three facts) as the strip comes in (progress 0.18–0.38, longer than the quote's way in). Scrolling back plays it in reverse.
+- **Nav colour.** The nav turns ink at progress 0.24, together with the lead line (it used to switch at 0.78, after the flight), with a 0.35s fade. It stays ink into the light section.
+- **Compact nav.** After the first 8px of scroll, the space over the nav and between the nav and its line goes from 16px to 10px (0.5s). The menu card follows.
+- Measured at 1280, 1440 and 1920: the facts stay in one row of three, and the captions fit one line.
