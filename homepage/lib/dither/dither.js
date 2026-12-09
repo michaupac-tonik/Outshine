@@ -71,6 +71,7 @@ export const DEFAULTS = {
   diveFill: 1,                       // fill the sky behind the moving layer from its sides (so the cloud leaves no ghost)
   mist: 0,                           // 0..1: mist wisps flying past the camera during the dive
   mistColor: "#efe6d8",
+  mistProtect: false,                // true: keep the mist off the figures (the protect ellipse, in the cloud plane)
   blur: 0,                           // image-space blur radius (UV), to keep magnified brush strokes from taking over the dither
   dissolve: 0,                       // 0..1: ordered-dither dissolve into topColor (cells switch in Bayer order)
 };
@@ -93,7 +94,7 @@ uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
 uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect; uniform float uProtectSoft;
 uniform vec4 uCore; uniform float uCoreEvo, uCoreShade, uShadeLightOnly;
-uniform float uDiveL, uDiveFill, uMist, uBlur, uDissolve; uniform vec2 uDiveT; uniform vec4 uDivePlanes; uniform vec3 uMistCol;
+uniform float uDiveL, uDiveFill, uMist, uMistProtect, uBlur, uDissolve; uniform vec2 uDiveT; uniform vec4 uDivePlanes; uniform vec3 uMistCol;
 float gFill;   // set per plane: how much of the layer ellipse to replace with sky from its sides
 
 float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
@@ -243,7 +244,11 @@ vec3 sampleImg(vec2 s){
   // the main cloud and the figures: the nearest plane
   vec2 tf = diveUV(t0, uDivePlanes.w);
   float mf = layerMask(tf);
-  if (mf > .001) c = mix(c, shadeAt(tf - uLayerOffset * mf, mf), mf);
+  vec2 tfo = tf - uLayerOffset * mf;
+  if (mf > .001) c = mix(c, shadeAt(tfo, mf), mf);
+  float mistKeep = 0.;   // figures stay clear of the mist
+  if (uMistProtect > .5 && uProtect.z > 0.)
+    mistKeep = 1. - smoothstep(1.25, 1.6, length((tfo - uProtect.xy) / uProtect.zw));   // wider than the figures: their square corners stick out of the ellipse
   // mist wisps passing the camera: two planes, each shows up for a stretch of the dive and grows past the lens
   if (uMist > 0.) {
     vec2 a = (t0 - uDiveT) * vec2(uImgSize.x / uImgSize.y, 1.);
@@ -255,7 +260,7 @@ vec3 sampleImg(vec2 s){
       if (w <= 0.) continue;
       vec2 q = a * exp(-uDiveL * f) * (9. + fi * 4.) + vec2(fi * 17.3 + uFlowTime * .8, fi * 5.1);
       float dens = smoothstep(.48, .78, fbm(q) * .7 + fbm(q * 2.3 + 3.7) * .3);
-      c = mix(c, uMistCol, dens * w * uMist);
+      c = mix(c, uMistCol, dens * w * uMist * (1. - mistKeep));
     }
   }
   return c;
@@ -375,7 +380,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -422,6 +427,7 @@ export function createDither(canvas, initial = {}) {
     gl.uniform2f(U.uDiveT, P.diveTX, P.diveTY);
     gl.uniform4f(U.uDivePlanes, P.diveSky, P.diveHorizon, P.diveGround, P.diveCloud);
     gl.uniform1f(U.uMist, P.mist);
+    gl.uniform1f(U.uMistProtect, P.mistProtect ? 1 : 0);
     gl.uniform3fv(U.uMistCol, hex(P.mistColor));
     gl.uniform1f(U.uBlur, P.blur);
     gl.uniform1f(U.uDissolve, P.dissolve);
