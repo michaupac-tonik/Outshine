@@ -48,6 +48,14 @@ export const DEFAULTS = {
   driftPhase: 0,                     // advance by dt / cycleSeconds every frame
   driftAngle: 0,                     // wind direction in radians (0 = to the right)
   driftTop: 1.25, driftHorizon: 0.6, // speed multipliers at the top of the image and at the horizon
+  // cloud evolution: puffs slowly change shape in place (a domain warp that morphs over time, no travel)
+  evolveTime: 0,                     // advance this every frame
+  evolveScale: 7,                    // noise scale (higher = smaller puffs)
+  horizonEvolve: 0,                  // strength in the horizon band (UV, e.g. 0.006)
+  horizonY0: 0.6, horizonY1: 0.86,   // the band, in image Y
+  layerEvolve: 0,                    // strength inside the moving layer (the main cloud)
+  protectX: 0.5, protectY: 0.5,      // ellipse kept rigid inside the layer (figures and their feet)…
+  protectRX: 0, protectRY: 0,        // …radii (0 = off)
 };
 
 const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
@@ -66,6 +74,7 @@ uniform float uOverscan; uniform vec2 uParallax;
 uniform vec4 uLayer; uniform float uLayerFeather; uniform vec2 uLayerOffset;
 uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
+uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect;
 
 float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -118,6 +127,24 @@ vec3 sampleImg(vec2 s){
     float d = length((t - uLayer.xy) / uLayer.zw);
     m = 1. - smoothstep(uLayerFeather, 1., d);
     t -= uLayerOffset * m;
+  }
+  // evolution: two noise fields scrolling against each other, so shapes morph instead of travelling
+  float evo = 0.;
+  if (uHorizonEvo > 0.) {
+    float band = smoothstep(uHorizonBand.x, uHorizonBand.x + .06, t.y) * (1. - smoothstep(uHorizonBand.y - .04, uHorizonBand.y, t.y));
+    evo += uHorizonEvo * band * (1. - m);
+  }
+  if (uLayerEvo > 0. && m > 0.) {
+    float keep = 0.;
+    if (uProtect.z > 0.) keep = 1. - smoothstep(.75, 1.25, length((t - uProtect.xy) / uProtect.zw));
+    evo += uLayerEvo * m * (1. - keep);
+  }
+  if (evo > 0.) {
+    vec2 q = t * uEvoScale * vec2(1., 1.6);
+    float T = uEvoTime;
+    vec2 n = vec2(fbm(q + vec2(T, -T * .7)) - fbm(q * 1.1 + vec2(-T * .8, T * .5) + 3.1),
+                  fbm(q + vec2(-T * .6, T) + 5.2) - fbm(q * .9 + vec2(T * .5, -T * .9) + 8.4));
+    t += n * evo;
   }
   float sky = (1. - smoothstep(uSkyLine - .08, uSkyLine, t.y)) * (1. - m);
   if (uFlowAmp > 0.) {
@@ -250,7 +277,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -280,6 +307,12 @@ export function createDither(canvas, initial = {}) {
     gl.uniform1f(U.uDriftPhase, P.driftPhase);
     gl.uniform1f(U.uDriftAngle, P.driftAngle);
     gl.uniform2f(U.uDriftSpeed, P.driftTop, P.driftHorizon);
+    gl.uniform1f(U.uEvoTime, P.evolveTime);
+    gl.uniform1f(U.uEvoScale, P.evolveScale);
+    gl.uniform1f(U.uHorizonEvo, P.horizonEvolve);
+    gl.uniform1f(U.uLayerEvo, P.layerEvolve);
+    gl.uniform2f(U.uHorizonBand, P.horizonY0, P.horizonY1);
+    gl.uniform4f(U.uProtect, P.protectX, P.protectY, P.protectRX, P.protectRY || P.protectRX);
     gl.uniform1f(U.uBright, P.brightness);
     gl.uniform1f(U.uContrast, P.contrast);
     gl.uniform1f(U.uSat, P.saturation);
