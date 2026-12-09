@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outshine Hero v1.16 · White nav, complementary CTA</title>
+<style>
+  @font-face { font-family: "Hanken"; src: url(../v1/fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  :root { --light: #f4f1ee; }                 /* = topColor: the colour the hero dissolves into */
+  html, body { background: var(--light); }
+
+  /* The hero is a tall scroll track; the stage stays pinned while the camera moves into the image. */
+  .hero { position: relative; height: 320vh; }
+  .stage { background: #0a0a0a; position: sticky; top: 0; height: 100vh; min-height: 640px; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* placeholder for the next (light) section */
+  .after { height: 100vh; background: var(--light); display: grid; place-items: center; }
+  .after span { font: 500 12px/1 "Hanken", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #a09a92; }
+
+  /* review controls: not part of the design */
+  .review {
+    position: fixed; z-index: 10; right: 16px; bottom: 16px; width: 248px;
+    display: grid; gap: 8px; padding: 12px; border-radius: 6px;
+    background: rgba(12,12,14,.84); color: #e9e6e0;
+    font: 500 12px/1 "Hanken", system-ui, sans-serif;
+  }
+  .review label { display: grid; grid-template-columns: 56px 1fr 30px; align-items: center; gap: 8px; color: #8d8a85; }
+  .review output { color: #e9e6e0; text-align: right; font-variant-numeric: tabular-nums; }
+  .review input[type=range] { width: 100%; accent-color: #f2b35b; }
+  .review button { font: inherit; color: inherit; background: transparent; border: 1px solid #2f3037; border-radius: 4px; padding: 6px 9px; cursor: pointer; }
+
+  .review[hidden] { display: none; }   /* the review panel is no longer needed */
+
+  /* ---- Navigation: three separate glass pills. Clustered at the centre on load, they spread to full width on scroll.
+     Positions come from JS (--x per pill); the glass is a warm tint of the scene with a backdrop blur. */
+  :root {
+    --ink: #1d1712;                               /* warm near-black, from the scene's shadows */
+    --nav-fg: #fffdf9;                            /* v1.16: white type and logo, for lightness */
+    --glass: rgba(92, 72, 52, .26);               /* a deeper warm tint, so white type holds on the light sky */
+    --glass-edge: rgba(255, 248, 236, .22);
+    --brand: #bfa772;                             /* Outshine brand gold */
+    --cta: #728abf;                               /* its complement: same lightness and saturation, hue 41° + 180° */
+    --nav-h: 42px;
+    --nav-top: clamp(16px, 1.4vw, 24px);
+    --nav-pad: clamp(16px, 1.7vw, 32px);         /* page margin the pills spread to */
+    --ui: 0;                                      /* 0..1, set by the dawn: the UI arrives with the light */
+  }
+  .nav { position: fixed; z-index: 5; top: var(--nav-top); left: 0; right: 0; height: var(--nav-h);
+         font: 400 14px/1 "Hanken", system-ui, sans-serif; letter-spacing: -.005em; color: var(--nav-fg);
+         text-shadow: 0 1px 10px rgba(60, 40, 20, .18);
+         opacity: var(--ui); transform: translateY(calc((1 - var(--ui)) * -8px)); pointer-events: none; }
+  .pill { position: absolute; top: 0; left: 0; height: var(--nav-h); display: flex; align-items: center;
+          border-radius: 999px; pointer-events: auto; will-change: transform;
+          transform: translateX(var(--x, 0px));
+          background: var(--glass);
+          -webkit-backdrop-filter: blur(18px) saturate(1.35); backdrop-filter: blur(18px) saturate(1.35);
+          box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 rgba(255,255,255,.5),
+                      0 1px 2px rgba(40, 24, 12, .06), 0 8px 24px -8px rgba(40, 24, 12, .18); }
+  .pill a, .pill button { font: inherit; color: inherit; text-decoration: none; background: none; border: 0; cursor: pointer;
+          height: 100%; display: inline-flex; align-items: center; gap: 6px; }
+  .pill :focus-visible, .logo:focus-visible { outline: 2px solid var(--nav-fg); outline-offset: 4px; border-radius: 999px; }
+
+  /* the logo stands on its own, not in a pill; it moves with the pills */
+  .logo { position: absolute; top: 0; left: 0; height: var(--nav-h); display: flex; align-items: center; color: var(--nav-fg);
+          width: var(--logo-box, 156px);   /* the box is as wide as the CTA; the logo inside is smaller */
+          pointer-events: auto; will-change: transform; transform: translateX(var(--x, 0px)); }
+  .logo svg { display: block; width: 104px; height: auto; transform: translateX(var(--logo-shift, 0px));
+              filter: drop-shadow(0 1px 8px rgba(60, 40, 20, .18)); }   /* centred in the box when clustered, at the margin when spread */
+  .p-links { padding: 0 4px; }
+  .p-links a, .p-links button { padding: 0 12px; border-radius: 999px; transition: background-color .2s; height: calc(100% - 8px); }
+  .p-links a:hover, .p-links button:hover { background: rgba(255, 250, 242, .16); }
+  .p-links svg { width: 10px; height: 10px; opacity: .75; }
+  /* CTA in the brand gold (--gold on outshine.com), still a touch of glass */
+  .p-cta { padding: 0 18px 0 14px; background: rgba(114, 138, 191, .72); color: #fff; transition: background-color .25s;
+           box-shadow: 0 8px 24px -8px rgba(90, 60, 20, .3); }   /* no light edge: the gold glass blurs what is behind it */
+  .p-cta:hover { background: rgba(114, 138, 191, .9); }
+  .p-cta svg { width: 14px; height: 14px; flex: none; }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .pill { background: rgba(92, 72, 52, .82); } .p-cta { background: #728abf; }
+  }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <a class="logo" href="/" aria-label="Outshine, home"><svg viewBox="0 0 391.556 48.8488" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<path d="M50.6678 24.4207C50.6678 37.9125 39.3265 48.8488 25.3339 48.8488C11.3413 48.8488 0 37.9125 0 24.4207C0 10.9363 11.3413 0 25.3339 0C39.3265 0 50.6678 10.9363 50.6678 24.4207ZM25.3413 11.6065C18.2566 11.6065 12.5123 17.314 12.5123 24.3544C12.5123 31.3949 18.2566 37.1024 25.3413 37.1024C32.4259 37.1024 38.1702 31.3949 38.1702 24.3544C38.1702 17.314 32.4259 11.6065 25.3413 11.6065ZM66.3616 1.58337H78.1889V28.9572C78.1889 34.1713 81.7976 38.3985 86.2457 38.3985C90.6939 38.3985 94.3025 34.1713 94.3025 28.9572V1.58337H106.145V31.9178C106.145 41.256 97.2409 48.8267 86.2531 48.8267C75.2726 48.8267 66.3616 41.256 66.3616 31.9178V1.58337ZM196.618 6.04626L192.95 13.1972C189.717 11.7243 186.123 9.29401 182.478 10.9952C181.646 11.3782 180.916 11.9158 180.445 12.7185C179.797 13.8305 179.981 15.0457 180.762 16.0325C181.881 17.4539 184.046 18.0946 185.696 18.6469C192.928 21.0919 199.195 22.911 199.446 31.9693C199.541 35.2833 198.643 39.2013 196.654 41.8893C193.392 46.2712 188.008 48.7162 182.684 48.7162C177.19 48.7162 170.083 46.5658 165.871 43.0161L170.658 33.9946L174.016 35.9535C176.601 37.5222 179.959 38.9435 183.052 38.2512C186.867 37.4043 188.634 33.0961 185.011 30.6658C182.765 29.1561 179.804 28.7363 177.271 27.8967C171.895 26.1219 168.426 23.5664 167.771 17.6674C167.565 15.8484 167.528 14.1693 167.881 12.365C168.684 8.20406 171.217 4.66173 174.9 2.55548C179.885 0.110468 186.521 0.110468 191.816 1.81167C192.884 2.17253 196.64 3.2993 197.045 4.30824C197.266 4.86057 196.868 5.56757 196.618 6.04626ZM121.647 1.58337H153.13V11.7096H143.188V47.2433H131.405V11.7096H121.647V1.58337ZM215.176 1.58337H226.959V19.2582H244.082V1.58337H256.049V47.2433H244.082V28.4638H226.959V47.2433H215.176V1.58337ZM273.356 1.58337H285.213V47.2433H273.356V1.58337ZM302.63 1.58337H314.597L336.322 29.5685V1.58337H348.105V47.2433H336.322L314.597 19.2582V47.2433H302.63V1.58337ZM365.596 1.58337H391.556V11.7096H377.446V19.2582H390.82V29.5685H377.446V37.0729H391.556V47.2433H365.596V1.58337Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>
+</svg></a>
+  <div class="pill p-links">
+    <button type="button" aria-expanded="false" aria-haspopup="true">Services <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+    <a href="#results">Results</a>
+    <button type="button" aria-expanded="false" aria-haspopup="true">How we work <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+    <button type="button" aria-expanded="false" aria-haspopup="true">About <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+  </div>
+  <div class="pill p-cta"><a href="#contact"><svg viewBox="0 0 50.6678 48.8488" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M50.6678 24.4207C50.6678 37.9125 39.3265 48.8488 25.3339 48.8488C11.3413 48.8488 0 37.9125 0 24.4207C0 10.9363 11.3413 0 25.3339 0C39.3265 0 50.6678 10.9363 50.6678 24.4207ZM25.3413 11.6065C18.2566 11.6065 12.5123 17.314 12.5123 24.3544C12.5123 31.3949 18.2566 37.1024 25.3413 37.1024C32.4259 37.1024 38.1702 31.3949 38.1702 24.3544C38.1702 17.314 32.4259 11.6065 25.3413 11.6065Z"/></svg>Talk to an expert</a></div>
+</nav>
+<section class="hero" id="hero" aria-label="Hero">
+  <div class="stage"><canvas id="bg" aria-hidden="true"></canvas></div>
+</section>
+<section class="after" aria-label="Next section placeholder"><span>Next section (light)</span></section>
+
+<div class="review" aria-label="Review controls" hidden>
+  <label>Cursor <input type="range" id="kCursor" min="0" max="2" step="0.05" value="1"><output></output></label>
+  <label>Air <input type="range" id="kAir" min="0" max="4" step="0.05" value="2.2"><output></output></label>
+  <label>Evolve <input type="range" id="kEvolve" min="0" max="5" step="0.05" value="3"><output></output></label>
+  <label>Gust <input type="range" id="kGust" min="0" max="3" step="0.05" value="2"><output></output></label>
+  <label>Dawn <input type="range" id="kDawn" min="0" max="1" step="0.005" value="0"><output></output></label>
+  <div style="display:flex;gap:6px"><button id="replay">Replay dawn</button><button id="pause">Pause motion</button></div>
+</div>
+
+<script type="module">
+import { createDither, DEFAULTS } from "../../lib/dither/dither.js";
+
+// Michał's settings for cover C · Painterly, second pass (2026-12-09): new framing, light top wash, small bottom fade
+const LOOK = {
+  mode: "palette", pixel: 2, matrix: 8, levels: 4, spread: 1, amount: 0.18, autoPalette: 12,
+  brightness: 0, contrast: 1.04, saturation: 1.1, gamma: 1, mix: 1,
+  focusX: 0.36, focusY: 0.5, zoom: 1,
+  topColor: "#f4f1ee", topSize: 1, topStrength: 0.15,
+  bottomColor: "#120806", bottomSize: 0.82, bottomStrength: 0.15,
+};
+
+// Motion set-up for cover C (image UV), as in v1.5
+const MOTION = {
+  overscan: 0.04,
+  layerX: 0.648, layerY: 0.37, layerRX: 0.24, layerRY: 0.30, layerFeather: 0.72,
+  flowScaleX: 1.6, flowScaleY: 5, skyLine: 0.88,
+  evolveScale: 7, horizonY0: 0.6, horizonY1: 0.86,
+  protectX: 0.664, protectY: 0.268, protectRX: 0.055, protectRY: 0.128, protectSoft: 0.12,   // figures + feet
+  coreX: 0.665, coreY: 0.48, coreRX: 0.19, coreRY: 0.13, coreShadeLightOnly: true,                                   // the main cloud's body
+  driftAngle: 0, driftTop: 1.2, driftHorizon: 1.0,
+};
+
+// Strengths at 1× on the review sliders (defaults: Air 2.2, Evolve 3, Michał 2026-12-09)
+const CURSOR = { x: 0.010, y: 0.007, parallaxX: 0.004, parallaxY: 0.003 };
+const BOB = { x: 0.002, y: 0.003 };
+const AIR = { amp: 0.009, speed: 0.03, drift: 0.018, cycle: 7,
+              evolveHorizon: 0.006, evolveCloud: 0.005, evolveSpeed: 0.05, coreEvolve: 0.012, coreShade: 0.07 };
+const GUST = 0.9;                              // scrolling stirs the air for a moment
+
+// Scroll = a straight flight toward one point under the figures' feet. That point stays put on screen
+// (the vanishing point) and every plane expands around it at its own rate: sky slowest, then the horizon,
+// the ground in perspective (faster toward the bottom), the main cloud with the figures fastest,
+// and two mist planes that fly past the lens. The dither stays the structure all the way:
+// cells grow as we get closer, brush strokes are softened before the dither, and the hand-off to the
+// light section is an ordered-dither dissolve (cells switch to --light in Bayer order).
+// Dawn built by the dither: the page opens on clean black, then the scene is built dot by dot.
+// Cells light up in Bayer order (sparse dots first, then denser), starting at the horizon on the left where the
+// light comes from and in the brightest parts of the sky. They use the final palette from the first dot:
+// warm and dim at first light, then the final colour. Cells stay at 2px throughout.
+const DAWN = {
+  hold: 0.4,               // clean black first (s)
+  duration: 5.2,           // the sunrise (s)
+  sun: [0.16, 0.9],        // screen space
+  band: 0.55,              // how gradual the build is across the frame
+  black: "#0a0a0a",
+};
+
+const DIVE = {
+  target: [0.665, 0.50],   // image UV
+  zoom: 9,                 // camera zoom at the end of the flight (the cloud plane)
+  flyTo: 0.86,             // progress where the flight ends
+  planes: { diveSky: 0.28, diveHorizon: 0.4, diveGround: 1.25, diveCloud: 1 },
+  cellGrow: 0.33,          // cell size × zoom^cellGrow  (2px → ~4px)
+  amountGain: 0.08,        // the dither gets a little stronger as we go in
+  blur: 0.0035,            // image-space softening of brush strokes at full depth
+  lighten: 0.3,            // how far the frame leans toward --light before the dissolve
+  dissolveFrom: 0.7, dissolveTo: 0.98,
+};
+
+const canvas = document.getElementById("bg");
+const d = createDither(canvas, { ...DEFAULTS, ...LOOK, ...MOTION });
+await d.setImage("../v1.1/img/cover-c.jpg");
+window.hero = d;   // for review in the console
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const k = {};
+for (const [id, key] of [["kCursor", "cursor"], ["kAir", "air"], ["kEvolve", "evolve"], ["kGust", "gust"]]) {
+  const r = document.getElementById(id), o = r.nextElementSibling;
+  const upd = () => { k[key] = +r.value; o.textContent = (+r.value).toFixed(2); };
+  r.addEventListener("input", upd); upd();
+}
+
+// pointer, eased
+const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener("pointermove", (e) => {
+  ptr.tx = (e.clientX / innerWidth) * 2 - 1;
+  ptr.ty = (e.clientY / innerHeight) * 2 - 1;
+});
+document.documentElement.addEventListener("pointerleave", () => { ptr.tx = 0; ptr.ty = 0; });
+
+// scroll progress through the pinned track (0 = top, 1 = fully dissolved)
+const hero = document.getElementById("hero");
+const progress = () => {
+  const track = hero.offsetHeight - innerHeight;
+  return Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / track));
+};
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// dawn state: plays once on load; the Dawn slider scrubs it, Replay plays it again
+let dawnT = reduce ? 1e9 : -DAWN.hold, scrub = null;
+const TOTAL = DAWN.duration;
+const dawnIn = document.getElementById("kDawn");
+dawnIn.addEventListener("input", () => { scrub = +dawnIn.value; dawnIn.nextElementSibling.textContent = scrub.toFixed(2); });
+document.getElementById("replay").addEventListener("click", () => { scrub = null; dawnT = -DAWN.hold; });
+
+// Wind on hover: over the main cloud the cursor is an extra gust that stirs it into eddies.
+// It builds up after a short delay, eases in and out, and its centre trails the cursor.
+// v1.15: large slow billows (whirlMode 1) instead of the fine swirl, so it reads with the dither; feet protected
+const WHIRL = { delay: 0.25, rise: 1.2, fall: 0.7, follow: 1.8, radius: 0.17, strength: 2.4, speed: 0.45 };   // v1.16: stronger
+const IMG = [2720, 1530];
+const hov = { sx: -1, sy: -1, x: MOTION.coreX, y: MOTION.coreY, held: 0, amt: 0, time: 0 };
+addEventListener("pointermove", (e) => { hov.sx = e.clientX / innerWidth; hov.sy = e.clientY / innerHeight; });
+document.documentElement.addEventListener("pointerleave", () => { hov.sx = -1; });
+function toImage(sx, sy) {   // screen 0..1 → image UV, as coverUV in the shader (zoom 1, no flight)
+  const ra = canvas.clientWidth / canvas.clientHeight, ia = IMG[0] / IMG[1];
+  const sc = (ra > ia ? [1, ia / ra] : [ra / ia, 1]).map((v) => v / (1 + MOTION.overscan));
+  return [(1 - sc[0]) * LOOK.focusX + sx * sc[0], (1 - sc[1]) * LOOK.focusY + sy * sc[1]];
+}
+
+let animate = !reduce, flowTime = 0, driftPhase = 0, evolveTime = 0, t = 0, gust = 0;
+let last = performance.now(), lastY = scrollY;
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const tick = animate ? dt : 0;
+  t += tick;
+
+  const ease = 1 - Math.pow(0.0015, dt);
+  ptr.x += (ptr.tx - ptr.x) * ease;
+  ptr.y += (ptr.ty - ptr.y) * ease;
+
+  const dy = scrollY - lastY; lastY = scrollY;
+  gust += Math.min(4, Math.abs(dy) / 40) * k.gust;
+  gust *= Math.pow(0.04, dt);
+  flowTime += tick * AIR.speed * (1 + gust * GUST);
+  driftPhase += tick / AIR.cycle * (1 + gust * GUST);
+  evolveTime += tick * AIR.evolveSpeed;
+
+  // the flight (reduced motion: no flight, only the dissolve)
+  const p = progress();
+  const e = reduce ? 0 : smooth(0, DIVE.flyTo, p);
+  const L = Math.log(DIVE.zoom) * e;
+
+  // dawn: scrolling during the sunrise speeds it up, so the flight never starts at night
+  dawnT += dt * (p > 0.01 ? 4 : 1);
+  // one timeline 0..1 (the Dawn slider scrubs it)
+  const tl = scrub ?? Math.min(1, Math.max(0, dawnT / TOTAL));
+  if (scrub === null) { dawnIn.value = tl; dawnIn.nextElementSibling.textContent = tl.toFixed(2); }
+  const dawn = smooth(0, 1, tl);
+  document.documentElement.style.setProperty("--ui", smooth(0.55, 0.95, dawn).toFixed(3));
+  const m = animate ? 1 : 0;
+
+  // wind on hover (only before the flight starts)
+  const [ix, iy] = toImage(hov.sx, hov.sy);
+  const onCloud = hov.sx >= 0 && p < 0.03 && dawn > 0.9 && Math.hypot((ix - MOTION.coreX) / (MOTION.coreRX * 1.2), (iy - MOTION.coreY) / (MOTION.coreRY * 1.6)) < 1;
+  hov.held = onCloud ? hov.held + dt : 0;
+  const want = hov.held > WHIRL.delay ? 1 : 0;
+  hov.amt += (want - hov.amt) * (1 - Math.exp(-dt * (want > hov.amt ? WHIRL.rise : WHIRL.fall)));
+  if (onCloud) { const f = 1 - Math.exp(-dt * WHIRL.follow); hov.x += (ix - hov.x) * f; hov.y += (iy - hov.y) * f; }
+  hov.time += dt * WHIRL.speed * (0.4 + hov.amt);
+  const whirlAmt = reduce ? 0 : hov.amt * hov.amt * (3 - 2 * hov.amt) * WHIRL.strength;
+
+  d.set({
+    whirl: whirlAmt * m, whirlMode: 1, whirlX: hov.x, whirlY: hov.y, whirlR: WHIRL.radius, whirlTime: hov.time,
+    diveLog: L, diveTX: DIVE.target[0], diveTY: DIVE.target[1], ...DIVE.planes,
+    mist: reduce ? 0 : 1, mistProtect: true,   // the figures are never touched by the wind-driven mist
+    pixel: LOOK.pixel * Math.exp(L * DIVE.cellGrow),
+    dawn, dawnBuild: true, dawnBand: DAWN.band, nightTop: DAWN.black,
+    sunX: DAWN.sun[0], sunY: DAWN.sun[1],
+    amount: LOOK.amount + DIVE.amountGain * e,
+    blur: DIVE.blur * smooth(0, 0.6, e),
+    washAll: DIVE.lighten * smooth(0.45, DIVE.dissolveTo, p),
+    dissolve: smooth(DIVE.dissolveFrom, DIVE.dissolveTo, p),
+    bottomStrength: LOOK.bottomStrength * (1 - smooth(0, 0.3, p)),
+    layerOffsetX: ptr.x * CURSOR.x * k.cursor * m + Math.cos(t * 0.33) * BOB.x * m,
+    layerOffsetY: ptr.y * CURSOR.y * k.cursor * m + Math.sin(t * 0.5) * BOB.y * m,
+    parallaxX: -ptr.x * CURSOR.parallaxX * k.cursor * m,
+    parallaxY: -ptr.y * CURSOR.parallaxY * k.cursor * m,
+    flowAmp: AIR.amp * k.air * m, flowTime,
+    driftAmount: AIR.drift * k.air * m, driftPhase,
+    evolveTime,
+    horizonEvolve: AIR.evolveHorizon * k.evolve * m,
+    layerEvolve: AIR.evolveCloud * k.evolve * m,
+    coreEvolve: AIR.coreEvolve * k.evolve * m,
+    coreShade: AIR.coreShade * k.evolve * m,
+  });
+  requestAnimationFrame(frame);
+}
+
+const btn = document.getElementById("pause");
+btn.textContent = animate ? "Pause motion" : "Play motion";
+btn.addEventListener("click", () => { animate = !animate; btn.textContent = animate ? "Pause motion" : "Play motion"; });
+
+requestAnimationFrame(frame);
+
+// ---- Nav pills: clustered at the centre on load, spread to the page margins as you scroll.
+// spread 0 → the three pills sit side by side, centred, with a small gap; 1 → logo left, links centred, CTA right.
+const NAV = { gap: 32, spreadBy: 0.35 };   // spread is complete after 35% of a viewport of scroll
+const pills = [...document.querySelectorAll(".nav .logo, .nav .pill")];
+let spread = 0;
+function navFrame() {
+  const W = innerWidth;
+  const pad = Math.min(32, Math.max(16, W * 0.017));   // page margin, as --nav-pad
+  const ctaW = pills[2].offsetWidth;   // the logo is as wide as the CTA, so the cluster is symmetric
+  if (pills[0].dataset.w != ctaW) { pills[0].style.setProperty("--logo-box", ctaW + "px"); pills[0].dataset.w = ctaW; }
+  const w = pills.map((p) => p.offsetWidth);
+  const target = reduce ? (scrollY > 4 ? 1 : 0) : Math.min(1, scrollY / (innerHeight * NAV.spreadBy));
+  spread += (target - spread) * (reduce ? 1 : 0.14);
+  const e = spread * spread * (3 - 2 * spread);
+  const total = w[0] + w[1] + w[2] + NAV.gap * 2;
+  const c0 = (W - total) / 2;
+  const clustered = [c0, c0 + w[0] + NAV.gap, c0 + w[0] + w[1] + NAV.gap * 2];
+  const spreadX = [pad, (W - w[1]) / 2, W - pad - w[2]];
+  const logoSvg = pills[0].firstElementChild;
+  pills[0].style.setProperty("--logo-shift", (((ctaW - logoSvg.getBoundingClientRect().width) / 2) * (1 - e)).toFixed(2) + "px");
+  pills.forEach((p, i) => p.style.setProperty("--x", (clustered[i] + (spreadX[i] - clustered[i]) * e).toFixed(2) + "px"));
+  requestAnimationFrame(navFrame);
+}
+requestAnimationFrame(navFrame);
+new ResizeObserver(() => d.render()).observe(canvas);
+</script>
+</body>
+</html>
