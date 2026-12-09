@@ -65,6 +65,7 @@ export const DEFAULTS = {
   whirlX: 0.5, whirlY: 0.5,          // centre in image UV
   whirlR: 0.09,                      // radius in image UV (height units)
   whirlTime: 0,                      // drives the turbulence
+  whirlMode: 0,                      // 0 = fine swirl (v1.14), 1 = large billows that read with the dither, wider figure protection
   coreEvolve: 0,                     // warp strength (UV), at half the evolveScale
   coreShade: 0,                      // light/shadow drifting across the puffs (0..0.2)
   coreShadeLightOnly: false,         // true: light only, no shadow (safer with strong Evolve)
@@ -113,7 +114,7 @@ uniform vec4 uLayer; uniform float uLayerFeather; uniform vec2 uLayerOffset;
 uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
 uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect; uniform float uProtectSoft;
-uniform vec4 uWhirl; uniform float uWhirlTime;
+uniform vec4 uWhirl; uniform float uWhirlTime, uWhirlMode;
 uniform vec4 uCore; uniform float uCoreEvo, uCoreShade, uShadeLightOnly;
 uniform float uDawnLayers;
 uniform float uDawn, uNightDetail, uStars, uPal2N, uDawnBuild, uDawnMono, uDawnExpo, uDawnBand; uniform vec2 uSun; uniform vec3 uNightTop, uNightLow, uGlowCol, uPal2[16];
@@ -212,22 +213,34 @@ vec3 shadeAt(vec2 t, float m){
     if (uProtect.z > 0.) keep = 1. - smoothstep(1. - uProtectSoft, 1. + uProtectSoft, length((t - uProtect.xy) / uProtect.zw));
     evo += uLayerEvo * m * (1. - keep);
   }
-  // whirl: a local gust that rotates and churns the cloud around a point; figures protected
+  // whirl: a local gust over the cloud. whirlMode 0 (v1.14): a fine swirl; 1: large slow billows at the scale of the
+  // cloud's own evolution, so it reads with the dither. The figures and a band under their feet are never touched.
   if (uWhirl.w > 0. && m > 0.) {
     float ia = uImgSize.x / uImgSize.y;
     vec2 d = (t - uWhirl.xy) * vec2(ia, 1.);
     float r = length(d) / uWhirl.z;
-    float keepW = uProtect.z > 0. ? 1. - smoothstep(1. - uProtectSoft, 1. + uProtectSoft * 2., length((t - uProtect.xy) / uProtect.zw)) : 0.;
+    float pr = uProtect.z > 0. ? length((t - uProtect.xy) / uProtect.zw) : 9.;
+    float keepW = uWhirlMode > .5 ? 1. - smoothstep(1.55, 2.1, pr) : 1. - smoothstep(1. - uProtectSoft, 1. + uProtectSoft * 2., pr);
     float f = (1. - smoothstep(0., 1., r)); f *= f;
     f *= m * (1. - keepW) * uWhirl.w;
     if (f > 0.) {
       float T = uWhirlTime;
-      float tur = fbm(t * 14. + vec2(T * 1.3, -T * .9)) - .5;
-      float a = f * (1.1 + tur * 2.2);
-      float c = cos(a), sn = sin(a);
-      d = vec2(c * d.x - sn * d.y, sn * d.x + c * d.y);
-      vec2 n = vec2(fbm(t * 22. + vec2(-T, T * .7)) - .5, fbm(t * 22. + vec2(T * .8, T) + 4.2) - .5);
-      t = uWhirl.xy + d / vec2(ia, 1.) + n * f * .02;
+      if (uWhirlMode > .5) {
+        vec2 q = t * uEvoScale * .6 * vec2(1., 1.4);
+        vec2 n = vec2(fbm(q + vec2(T, -T * .6)) - fbm(q * 1.25 + vec2(-T * .8, T * .5) + 2.7),
+                      fbm(q + vec2(-T * .5, T) + 6.1) - fbm(q * .8 + vec2(T * .6, -T * .7) + 9.3));
+        float a = f * .22;
+        float c = cos(a), sn = sin(a);
+        d = vec2(c * d.x - sn * d.y, sn * d.x + c * d.y);
+        t = uWhirl.xy + d / vec2(ia, 1.) + n * f * .028;
+      } else {
+        float tur = fbm(t * 14. + vec2(T * 1.3, -T * .9)) - .5;
+        float a = f * (1.1 + tur * 2.2);
+        float c = cos(a), sn = sin(a);
+        d = vec2(c * d.x - sn * d.y, sn * d.x + c * d.y);
+        vec2 n = vec2(fbm(t * 22. + vec2(-T, T * .7)) - .5, fbm(t * 22. + vec2(T * .8, T) + 4.2) - .5);
+        t = uWhirl.xy + d / vec2(ia, 1.) + n * f * .02;
+      }
     }
   }
   // cloud core: slow, larger rolling + light, figures protected
@@ -476,7 +489,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uWhirl", "uWhirlTime", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnLayers", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uWhirl", "uWhirlTime", "uWhirlMode", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnLayers", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -517,6 +530,7 @@ export function createDither(canvas, initial = {}) {
     gl.uniform1f(U.uCoreEvo, P.coreEvolve);
     gl.uniform4f(U.uWhirl, P.whirlX, P.whirlY, P.whirlR, P.whirl);
     gl.uniform1f(U.uWhirlTime, P.whirlTime);
+    gl.uniform1f(U.uWhirlMode, P.whirlMode || 0);
     gl.uniform1f(U.uCoreShade, P.coreShade);
     gl.uniform1f(U.uShadeLightOnly, P.coreShadeLightOnly ? 1 : 0);
     gl.uniform1f(U.uWashAll, P.washAll);
