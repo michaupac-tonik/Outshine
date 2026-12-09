@@ -44,6 +44,10 @@ export const DEFAULTS = {
   flowScaleX: 2.2, flowScaleY: 9,    // noise scale: low X / high Y = horizontal wind streaks
   flowTime: 0,                       // advance this to animate the air
   skyLine: 1,                        // image Y below which the air stops moving (horizon)
+  driftAmount: 0,                    // continuous drift: UV travelled per cycle (e.g. 0.016); 0 = off
+  driftPhase: 0,                     // advance by dt / cycleSeconds every frame
+  driftAngle: 0,                     // wind direction in radians (0 = to the right)
+  driftTop: 1.25, driftHorizon: 0.6, // speed multipliers at the top of the image and at the horizon
 };
 
 const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
@@ -61,6 +65,7 @@ uniform float uPalN, uAmount;
 uniform float uOverscan; uniform vec2 uParallax;
 uniform vec4 uLayer; uniform float uLayerFeather; uniform vec2 uLayerOffset;
 uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
+uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
 
 float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -103,8 +108,10 @@ float vnoise(vec2 p){
 }
 float fbm(vec2 p){ return vnoise(p) * .55 + vnoise(p * 2.03 + 7.1) * .3 + vnoise(p * 4.1 + 3.3) * .15; }
 
-// image UV for a screen point, with parallax, the moving layer and the air flow
-vec2 sampleUV(vec2 s){
+// Image colour for a screen point: parallax, the moving layer, billowing air and continuous drift.
+// Drift is a flow map: two taps travel along the wind on offset phases and cross-fade,
+// so the sky moves forever without the image running away or showing a seam.
+vec3 sampleImg(vec2 s){
   vec2 t = coverUV(s) + uParallax;
   float m = 0.;
   if (uLayer.z > 0.) {
@@ -112,13 +119,23 @@ vec2 sampleUV(vec2 s){
     m = 1. - smoothstep(uLayerFeather, 1., d);
     t -= uLayerOffset * m;
   }
+  float sky = (1. - smoothstep(uSkyLine - .08, uSkyLine, t.y)) * (1. - m);
   if (uFlowAmp > 0.) {
-    float sky = 1. - smoothstep(uSkyLine - .08, uSkyLine, t.y);
     vec2 q = t * uFlowScale;
     vec2 n = vec2(fbm(q + vec2(-uFlowTime, 0.)), fbm(q * 1.3 + vec2(-uFlowTime * 1.4, 4.7))) - .5;
-    t += n * vec2(1., .45) * uFlowAmp * sky * (1. - m);
+    t += n * vec2(1., .45) * uFlowAmp * sky;
   }
-  return t;
+  if (uDrift > 0. && sky > 0.001) {
+    float h = clamp(t.y / uSkyLine, 0., 1.);
+    float speed = mix(uDriftSpeed.x, uDriftSpeed.y, h);           // top → horizon
+    float wob = (fbm(t * vec2(1.7, 4.) + uFlowTime * .5) - .5) * .9;  // the wind is not a straight line
+    vec2 dir = vec2(cos(uDriftAngle + wob * .5), sin(uDriftAngle + wob * .5) * .35) * speed * uDrift * sky;
+    float f1 = fract(uDriftPhase), f2 = fract(uDriftPhase + .5);
+    vec3 c1 = texture2D(uImg, t - dir * f1).rgb;
+    vec3 c2 = texture2D(uImg, t - dir * f2).rgb;
+    return mix(c1, c2, abs(1. - 2. * f1));
+  }
+  return texture2D(uImg, t).rgb;
 }
 
 vec3 adjust(vec3 c){
@@ -142,7 +159,7 @@ void main(){
   vec2 cc = floor(p / cell);
   vec2 sc = (cc + .5) * cell / uRes;                        // cell centre in 0..1
 
-  vec3 src = washes(adjust(texture2D(uImg, sampleUV(sc)).rgb), sc.y);
+  vec3 src = washes(adjust(sampleImg(sc)), sc.y);
   float b = (bayer(cc) - .5) * uSpread + .5;
 
   vec3 d;
@@ -159,7 +176,7 @@ void main(){
     d = palAt(min(pick, uPalN - 1.));
   }
 
-  vec3 orig = washes(adjust(texture2D(uImg, sampleUV(p / uRes)).rgb), p.y / uRes.y);
+  vec3 orig = washes(adjust(sampleImg(p / uRes)), p.y / uRes.y);
   gl_FragColor = vec4(mix(orig, d, uMix), 1.);
 }`;
 
@@ -233,7 +250,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -259,6 +276,10 @@ export function createDither(canvas, initial = {}) {
     gl.uniform1f(U.uFlowTime, P.flowTime);
     gl.uniform1f(U.uSkyLine, P.skyLine);
     gl.uniform2f(U.uFlowScale, P.flowScaleX, P.flowScaleY);
+    gl.uniform1f(U.uDrift, P.driftAmount);
+    gl.uniform1f(U.uDriftPhase, P.driftPhase);
+    gl.uniform1f(U.uDriftAngle, P.driftAngle);
+    gl.uniform2f(U.uDriftSpeed, P.driftTop, P.driftHorizon);
     gl.uniform1f(U.uBright, P.brightness);
     gl.uniform1f(U.uContrast, P.contrast);
     gl.uniform1f(U.uSat, P.saturation);

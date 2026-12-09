@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outshine Hero v1.3 · Drifting sky</title>
+<style>
+  @font-face { font-family: "Hanken"; src: url(../v1/fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #120806; }
+  .hero { position: relative; height: 100vh; min-height: 640px; overflow: hidden; }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .after { height: 100vh; background: #120806; }
+
+  /* review controls: not part of the design */
+  .review {
+    position: fixed; z-index: 10; right: 16px; bottom: 16px; width: 248px;
+    display: grid; gap: 8px; padding: 12px; border-radius: 6px;
+    background: rgba(12,12,14,.84); color: #e9e6e0;
+    font: 500 12px/1 "Hanken", system-ui, sans-serif;
+  }
+  .review label { display: grid; grid-template-columns: 56px 1fr 30px; align-items: center; gap: 8px; color: #8d8a85; }
+  .review output { color: #e9e6e0; text-align: right; font-variant-numeric: tabular-nums; }
+  .review input[type=range] { width: 100%; accent-color: #f2b35b; }
+  .review button { font: inherit; color: inherit; background: transparent; border: 1px solid #2f3037; border-radius: 4px; padding: 6px 9px; cursor: pointer; }
+</style>
+</head>
+<body>
+<section class="hero" id="hero" aria-label="Hero background">
+  <canvas id="bg" aria-hidden="true"></canvas>
+</section>
+<div class="after" aria-hidden="true"></div>
+
+<div class="review" aria-label="Review controls">
+  <label>Cursor <input type="range" id="kCursor" min="0" max="2" step="0.05" value="1"><output></output></label>
+  <label>Air <input type="range" id="kAir" min="0" max="3" step="0.05" value="1"><output></output></label>
+  <label>Scroll <input type="range" id="kScroll" min="0" max="2" step="0.05" value="1"><output></output></label>
+  <button id="pause">Pause motion</button>
+</div>
+
+<script type="module">
+import { createDither, DEFAULTS } from "../../lib/dither/dither.js";
+
+// Michał's settings for cover C · Painterly (2026-12-09)
+const LOOK = {
+  mode: "palette", pixel: 2, matrix: 8, levels: 4, spread: 1, amount: 0.18, autoPalette: 12,
+  brightness: 0, contrast: 1.04, saturation: 1.1, gamma: 1, mix: 1,
+  focusX: 0.42, focusY: 0.47, zoom: 1,
+  topColor: "#f4f1ee", topSize: 0, topStrength: 0,
+  bottomColor: "#120806", bottomSize: 0.3, bottomStrength: 0.85,
+};
+
+// Motion set-up for cover C (image UV). The ellipse holds the cloud and both figures:
+// its core moves rigidly (figures never warp), its edge blends into the sky.
+const MOTION = {
+  overscan: 0.04,
+  layerX: 0.648, layerY: 0.37, layerRX: 0.24, layerRY: 0.30, layerFeather: 0.72,
+  flowScaleX: 1.6, flowScaleY: 5, skyLine: 0.88,
+  driftAngle: 0, driftTop: 1.2, driftHorizon: 1.0,   // horizon clouds drift as fast as the upper sky
+};
+
+// Strengths at 1× on the review sliders
+const CURSOR = { x: 0.010, y: 0.007, parallaxX: 0.004, parallaxY: 0.003 };
+const BOB = { x: 0.002, y: 0.003 };          // the cloud floats on its own
+const AIR = { amp: 0.009, speed: 0.03,        // billowing: warp strength (UV) and noise speed
+              drift: 0.018, cycle: 7 };       // drift: UV travelled per flow-map cycle, cycle length in seconds
+const SCROLL = { rise: 0.06, gust: 0.9 };    // cloud rises faster than the land; scrolling stirs the air
+
+const canvas = document.getElementById("bg");
+const d = createDither(canvas, { ...DEFAULTS, ...LOOK, ...MOTION });
+await d.setImage("../v1.1/img/cover-c.jpg");
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const k = { cursor: 1, air: 1, scroll: 1 };
+for (const [id, key] of [["kCursor", "cursor"], ["kAir", "air"], ["kScroll", "scroll"]]) {
+  const r = document.getElementById(id), o = r.nextElementSibling;
+  const upd = () => { k[key] = +r.value; o.textContent = (+r.value).toFixed(2); };
+  r.addEventListener("input", upd); upd();
+}
+
+// pointer, eased
+const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener("pointermove", (e) => {
+  ptr.tx = (e.clientX / innerWidth) * 2 - 1;
+  ptr.ty = (e.clientY / innerHeight) * 2 - 1;
+});
+document.documentElement.addEventListener("pointerleave", () => { ptr.tx = 0; ptr.ty = 0; });
+
+// scroll progress through the hero, and a decaying "gust" from scroll speed
+const hero = document.getElementById("hero");
+let lastY = scrollY, gust = 0;
+const scrollP = () => Math.min(1, Math.max(0, scrollY / hero.offsetHeight));
+
+let running = !reduce, visible = true, flowTime = 0, driftPhase = 0, last = performance.now(), t0 = last;
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(hero);
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t = (now - t0) / 1000;
+
+  const ease = 1 - Math.pow(0.0015, dt);              // ~ frame-rate independent smoothing
+  ptr.x += (ptr.tx - ptr.x) * ease;
+  ptr.y += (ptr.ty - ptr.y) * ease;
+
+  const dy = scrollY - lastY; lastY = scrollY;
+  gust += Math.min(4, Math.abs(dy) / 40) * k.scroll;
+  gust *= Math.pow(0.04, dt);
+  flowTime += dt * AIR.speed * (1 + gust * SCROLL.gust);
+  driftPhase += dt / AIR.cycle * (1 + gust * SCROLL.gust);
+
+  const p = scrollP();
+  if (visible) d.set({
+    layerOffsetX: ptr.x * CURSOR.x * k.cursor + Math.cos(t * 0.33) * BOB.x,
+    layerOffsetY: ptr.y * CURSOR.y * k.cursor + Math.sin(t * 0.5) * BOB.y - p * SCROLL.rise * k.scroll,
+    parallaxX: -ptr.x * CURSOR.parallaxX * k.cursor,
+    parallaxY: -ptr.y * CURSOR.parallaxY * k.cursor,
+    flowAmp: AIR.amp * k.air,
+    flowTime,
+    driftAmount: AIR.drift * k.air,
+    driftPhase,
+  });
+  if (running) requestAnimationFrame(frame);
+}
+
+const btn = document.getElementById("pause");
+btn.addEventListener("click", () => {
+  running = !running; btn.textContent = running ? "Pause motion" : "Play motion";
+  if (running) { last = performance.now(); requestAnimationFrame(frame); }
+});
+if (reduce) { btn.textContent = "Play motion"; d.render(); }
+else requestAnimationFrame(frame);
+
+new ResizeObserver(() => d.render()).observe(canvas);
+</script>
+</body>
+</html>
