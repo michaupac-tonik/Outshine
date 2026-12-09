@@ -33,6 +33,11 @@ export const DEFAULTS = {
   // top wash (haze) and bottom fade, applied before the dither so the dither fades with them
   topColor: "#f4f1ee", topSize: 0, topStrength: 0,
   bottomColor: "#0d0604", bottomSize: 0.35, bottomStrength: 0.9,
+  // zenith: the sky darkens toward the top of the frame, applied before the dither (a multiply, like a sky's natural
+  // gradient) with an edge broken by the image's own texture, so it is built from dots rather than laid on as a mask
+  zenith: 0,                         // 0..1 strength (0 = off)
+  zenithColor: "#7a7470",            // multiply colour at full strength
+  zenithSize: 0.26,                  // how far down the frame it reaches (0..1)
   washAll: 0,             // 0..1: mix the whole frame toward topColor before the dither (e.g. to dissolve into a light section)
   // ---- motion (all in image UV, 0..1). Drive the *Offset / flowTime fields every frame from your page.
   overscan: 0,                       // extra zoom so parallax never shows the image edge (e.g. 0.03)
@@ -114,6 +119,7 @@ uniform vec4 uLayer; uniform float uLayerFeather; uniform vec2 uLayerOffset;
 uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
 uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect; uniform float uProtectSoft;
+uniform float uZenith, uZenSize; uniform vec3 uZenCol;
 uniform vec4 uWhirl; uniform float uWhirlTime, uWhirlMode;
 uniform vec4 uCore; uniform float uCoreEvo, uCoreShade, uShadeLightOnly;
 uniform float uDawnLayers;
@@ -353,6 +359,14 @@ void main(){
   vec2 sc = (cc + .5) * cell / uRes;                        // cell centre in 0..1
 
   vec3 src = washes(adjust(sampleImg(sc)), sc.y);
+  if (uZenith > 0.) {
+    vec2 tz = coverUV(sc);
+    float yz = sc.y + (fbm(tz * vec2(5., 9.)) - .5) * .09;          // the edge follows the sky's texture
+    float k = clamp(1. - yz / uZenSize, 0., 1.); k = pow(k, 1.6);   // long, soft falloff (no visible band)
+    float l = dot(src, vec3(.299, .587, .114));
+    k *= uZenith * mix(.75, 1., smoothstep(.4, .85, l));             // bright sky darkens most, the figures barely
+    src *= mix(vec3(1.), uZenCol, k);
+  }
   float b = (bayer(cc) - .5) * uSpread + .5;
 
   // dawn, built by the dither: each cell lights up once local progress passes its Bayer threshold
@@ -489,7 +503,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uWhirl", "uWhirlTime", "uWhirlMode", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnLayers", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uZenith", "uZenSize", "uZenCol", "uWhirl", "uWhirlTime", "uWhirlMode", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnLayers", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -528,6 +542,9 @@ export function createDither(canvas, initial = {}) {
     gl.uniform1f(U.uProtectSoft, P.protectSoft);
     gl.uniform4f(U.uCore, P.coreX, P.coreY, P.coreRX, P.coreRY || P.coreRX);
     gl.uniform1f(U.uCoreEvo, P.coreEvolve);
+    gl.uniform1f(U.uZenith, P.zenith || 0);
+    gl.uniform1f(U.uZenSize, P.zenithSize);
+    gl.uniform3fv(U.uZenCol, hex(P.zenithColor));
     gl.uniform4f(U.uWhirl, P.whirlX, P.whirlY, P.whirlR, P.whirl);
     gl.uniform1f(U.uWhirlTime, P.whirlTime);
     gl.uniform1f(U.uWhirlMode, P.whirlMode || 0);
@@ -582,12 +599,21 @@ export function createDither(canvas, initial = {}) {
   function refreshPalette() {
     const k = params.autoPalette | 0;
     const key = [k, params.brightness, params.contrast, params.saturation, params.gamma,
-      (params.topStrength > 0 || params.washAll > 0) && params.topColor, params.bottomStrength > 0 && params.bottomColor].join("|");
+      (params.topStrength > 0 || params.washAll > 0) && params.topColor, params.bottomStrength > 0 && params.bottomColor,
+      params.zenith > 0 && params.zenithColor].join("|");
     if (!imgEl || k < 2 || key === autoFor) return;
     autoFor = key; autoPal = extractPalette(imgEl, k, params);
     // the washes add colours the image does not have: give the dither somewhere to land
     if (params.bottomStrength > 0) autoPal.push(params.bottomColor);
     if (params.topStrength > 0 || params.washAll > 0) autoPal.push(params.topColor);
+    // zenith: the lightest image colour (the sky) darkened at full and half strength, so the darker sky has colours to land on
+    if (params.zenith > 0) {
+      const h2 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const lum = (c) => .299 * c[0] + .587 * c[1] + .114 * c[2];
+      const sky = autoPal.slice(0, params.autoPalette | 0).map(h2).sort((a, b) => lum(b) - lum(a))[0];
+      const zc = h2(params.zenithColor);
+      for (const s of [params.zenith, params.zenith * .45]) autoPal.push("#" + sky.map((v, i) => Math.round(v * (1 - s + s * zc[i] / 255)).toString(16).padStart(2, "0")).join(""));
+    }
     autoPal = autoPal.slice(0, 16);
   }
 
