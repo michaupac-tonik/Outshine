@@ -33,6 +33,17 @@ export const DEFAULTS = {
   // top wash (haze) and bottom fade, applied before the dither so the dither fades with them
   topColor: "#f4f1ee", topSize: 0, topStrength: 0,
   bottomColor: "#0d0604", bottomSize: 0.35, bottomStrength: 0.9,
+  // ---- motion (all in image UV, 0..1). Drive the *Offset / flowTime fields every frame from your page.
+  overscan: 0,                       // extra zoom so parallax never shows the image edge (e.g. 0.03)
+  parallaxX: 0, parallaxY: 0,        // whole-image shift
+  layerX: 0.5, layerY: 0.5,          // soft "layer" ellipse (e.g. a cloud): centre…
+  layerRX: 0, layerRY: 0,            // …radii (0 = off)
+  layerFeather: 0.7,                 // 0..1, where the rigid core ends and the soft edge starts
+  layerOffsetX: 0, layerOffsetY: 0,  // how far the layer is moved
+  flowAmp: 0,                        // air movement strength (UV units, e.g. 0.004)
+  flowScaleX: 2.2, flowScaleY: 9,    // noise scale: low X / high Y = horizontal wind streaks
+  flowTime: 0,                       // advance this to animate the air
+  skyLine: 1,                        // image Y below which the air stops moving (horizon)
 };
 
 const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
@@ -47,6 +58,9 @@ uniform vec2 uFocus; uniform float uZoom;
 uniform vec3 uTopCol, uBotCol; uniform float uTopSize, uTopStr, uBotSize, uBotStr;
 uniform vec3 uPal[16];
 uniform float uPalN, uAmount;
+uniform float uOverscan; uniform vec2 uParallax;
+uniform vec4 uLayer; uniform float uLayerFeather; uniform vec2 uLayerOffset;
+uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 
 float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -77,9 +91,34 @@ vec3 palAt(float i){
 vec2 coverUV(vec2 s){
   float ra = uRes.x / uRes.y, ia = uImgSize.x / uImgSize.y;
   vec2 scale = ra > ia ? vec2(1., ia / ra) : vec2(ra / ia, 1.);
-  scale /= uZoom;
+  scale /= uZoom * (1. + uOverscan);
   vec2 off = (1. - scale) * uFocus;
   return off + s * scale;
+}
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p){ return vnoise(p) * .55 + vnoise(p * 2.03 + 7.1) * .3 + vnoise(p * 4.1 + 3.3) * .15; }
+
+// image UV for a screen point, with parallax, the moving layer and the air flow
+vec2 sampleUV(vec2 s){
+  vec2 t = coverUV(s) + uParallax;
+  float m = 0.;
+  if (uLayer.z > 0.) {
+    float d = length((t - uLayer.xy) / uLayer.zw);
+    m = 1. - smoothstep(uLayerFeather, 1., d);
+    t -= uLayerOffset * m;
+  }
+  if (uFlowAmp > 0.) {
+    float sky = 1. - smoothstep(uSkyLine - .08, uSkyLine, t.y);
+    vec2 q = t * uFlowScale;
+    vec2 n = vec2(fbm(q + vec2(-uFlowTime, 0.)), fbm(q * 1.3 + vec2(-uFlowTime * 1.4, 4.7))) - .5;
+    t += n * vec2(1., .45) * uFlowAmp * sky * (1. - m);
+  }
+  return t;
 }
 
 vec3 adjust(vec3 c){
@@ -103,7 +142,7 @@ void main(){
   vec2 cc = floor(p / cell);
   vec2 sc = (cc + .5) * cell / uRes;                        // cell centre in 0..1
 
-  vec3 src = washes(adjust(texture2D(uImg, coverUV(sc)).rgb), sc.y);
+  vec3 src = washes(adjust(texture2D(uImg, sampleUV(sc)).rgb), sc.y);
   float b = (bayer(cc) - .5) * uSpread + .5;
 
   vec3 d;
@@ -120,7 +159,7 @@ void main(){
     d = palAt(min(pick, uPalN - 1.));
   }
 
-  vec3 orig = washes(adjust(texture2D(uImg, coverUV(p / uRes)).rgb), p.y / uRes.y);
+  vec3 orig = washes(adjust(texture2D(uImg, sampleUV(p / uRes)).rgb), p.y / uRes.y);
   gl_FragColor = vec4(mix(orig, d, uMix), 1.);
 }`;
 
@@ -194,7 +233,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -211,6 +250,15 @@ export function createDither(canvas, initial = {}) {
     gl.uniform1f(U.uMix, P.mix);
     gl.uniform1f(U.uMode, P.mode === "rgb" ? 0 : P.mode === "palette" ? 1 : 2);
     gl.uniform1f(U.uAmount, P.amount);
+    gl.uniform1f(U.uOverscan, P.overscan);
+    gl.uniform2f(U.uParallax, P.parallaxX, P.parallaxY);
+    gl.uniform4f(U.uLayer, P.layerX, P.layerY, P.layerRX, P.layerRY || P.layerRX);
+    gl.uniform1f(U.uLayerFeather, P.layerFeather);
+    gl.uniform2f(U.uLayerOffset, P.layerOffsetX, P.layerOffsetY);
+    gl.uniform1f(U.uFlowAmp, P.flowAmp);
+    gl.uniform1f(U.uFlowTime, P.flowTime);
+    gl.uniform1f(U.uSkyLine, P.skyLine);
+    gl.uniform2f(U.uFlowScale, P.flowScaleX, P.flowScaleY);
     gl.uniform1f(U.uBright, P.brightness);
     gl.uniform1f(U.uContrast, P.contrast);
     gl.uniform1f(U.uSat, P.saturation);
