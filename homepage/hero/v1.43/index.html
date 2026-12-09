@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outshine Hero v1.43 · One slide-in</title>
+<title>Outshine Hero v1.43 · Proof strip with a quote</title>
 <link rel="preload" href="../v1/fonts/Redaction_100-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../v1/fonts/Redaction_70-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../v1/fonts/Redaction_50-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -73,7 +73,6 @@
     --nav-pad: clamp(16px, 1.7vw, 32px);
     --ui: 0;                                      /* 0..1, set by the dawn: the UI arrives with the light */
     --t-l: 400 22px/1.3 "Hanken", system-ui, sans-serif;
-    --t-m: 400 16px/1.5 "Hanken", system-ui, sans-serif;
     --t-s: 400 14px/1.45 "Hanken", system-ui, sans-serif;
   }
 
@@ -202,7 +201,7 @@
              transition: background-color .45s var(--mm-ease); }
   .mm li:first-child .row { border-top-color: transparent; }
   .mm ul { border-top: 1px solid rgba(33, 33, 33, .1); }
-  .mm .t { display: block; font: var(--t-m); letter-spacing: -.005em; text-wrap: balance; }
+  .mm .t { display: block; font: var(--t-s); letter-spacing: -.005em; text-wrap: balance; }
   .mm .d { display: block; margin-top: 2px; font: var(--t-s); color: #7a7168; text-wrap: balance; }
   .mm .row::after {                                  /* the gold chevron, slides in on hover */
     content: ""; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; margin-top: -4px;
@@ -260,9 +259,9 @@
   /* v1.30: the lede is set left (ragged right) in a column centred on the page; the button follows its left edge */
   /* v1.33: the lede's two paragraphs are two blocks of about the same width. The column is narrow enough that
      balanced wrapping gives the first 2 lines and the second 3, both near the same measure; JS fine-tunes it. */
-  .lede { margin-top: clamp(28px, 4.5vh, 44px); width: var(--lede-w, 29em); font-size: 16px;
+  .lede { margin-top: clamp(28px, 4.5vh, 44px); width: var(--lede-w, 29em); font-size: 14px;
           display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
-  .lede p { margin: 0; font: var(--t-m); }
+  .lede p { margin: 0; font: var(--t-s); }   /* v1.43g (Michał): body text 14px, one size fewer in the hero */
   .lede p.set { white-space: nowrap; }   /* v1.36 (Michał): breaks set by hand after "display" and "and"; they override balance */
   .lede p + p { margin-top: 6px; }                                     /* a line break, not an empty line */
   .lede .btn { margin-top: 24px; }
@@ -294,12 +293,21 @@
                color: var(--ink); text-align: center; pointer-events: none; }
   .interlude .st { --a: clamp(0, calc((var(--say, 0) - var(--k, 0) * .14) / .5), 1);
                    opacity: var(--a); transform: translateY(calc((1 - var(--a)) * 16px)); }   /* v1.43f: the one slide-in, from below */
-  .strip { display: grid; justify-items: center; gap: clamp(32px, 5vh, 56px); max-width: 1040px; }
-  .strip .lead { margin: 0; font: var(--t-l); letter-spacing: -.01em; text-wrap: balance; max-width: 22em; }
-  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; width: 100%; }
-  .facts > div { padding-top: 18px; border-top: 2px solid rgba(33, 33, 33, .16); }
-  .facts dt { font: 400 clamp(44px, 4.2vw, 72px)/1 "Hanken", system-ui, sans-serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-  .facts dd { margin: 12px 0 0; font: var(--t-s); color: rgba(33, 33, 33, .66); text-wrap: balance; }
+  /* v1.43g (Michał, after a reference): the strip sits on the grid, columns 2–11 (the opening's column line),
+     left-aligned: a rule, three facts with large numbers, a rule, then a client in their own words. */
+  .interlude { place-items: center start; }
+  .strip { --col: calc((100vw - 2 * var(--nav-pad) - (var(--cols) - 1) * var(--gutter)) / var(--cols));
+           margin-left: calc((var(--open-col) - 1) * (var(--col) + var(--gutter)));
+           width: calc(10 * var(--col) + 9 * var(--gutter)); text-align: left; }
+  .strip .rule { height: 2px; background: rgba(33, 33, 33, .16); }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); margin: 0;
+           padding: clamp(28px, 4.5vh, 44px) 0 clamp(26px, 4vh, 40px); }
+  .facts dt { font: 400 clamp(56px, 5.6vw, 104px)/.9 "Hanken", system-ui, sans-serif; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+  .facts dd { margin: 14px 0 0; font: var(--t-s); color: rgba(33, 33, 33, .66); max-width: 16em; text-wrap: balance; }
+  .strip figure { margin: clamp(28px, 4.5vh, 44px) 0 0; max-width: calc(7 * var(--col) + 6 * var(--gutter)); }
+  .strip blockquote { margin: 0; }
+  .strip blockquote p { margin: 0; font: var(--t-l); letter-spacing: -.01em; text-wrap: balance; }
+  .strip figcaption { margin-top: 16px; font: var(--t-s); color: rgba(33, 33, 33, .66); }
   @media (prefers-reduced-transparency: reduce) {
     .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 12, 6, .6); }
   }
@@ -360,15 +368,20 @@
       </div>
     </div>
     <!-- 02 Proof strip (structure v3.11). Facts from klient/mapa-klienta.md (21 active clients, ~16 years, almost all
-         through referrals) and the Airbyte result; the lead line is draft copy. -->
+         through referrals) and the Airbyte result; the quote is the client's own words (Clearbit), as in v1.28. -->
     <div class="interlude">
       <div class="strip">
-        <p class="lead st" style="--k: 0">Ambitious companies chose us, almost all of them through a referral.</p>
+        <div class="rule st" style="--k: 0"></div>
         <dl class="facts">
-          <div class="st" style="--k: 1"><dt>21</dt><dd>B2B SaaS and AI companies we advertise for today</dd></div>
-          <div class="st" style="--k: 1.6"><dt>16 years</dt><dd>in digital advertising</dd></div>
-          <div class="st" style="--k: 2.2"><dt>~70%</dt><dd>more pipeline year over year for Airbyte</dd></div>
+          <div class="st" style="--k: .5"><dt>21</dt><dd>B2B SaaS and AI companies we advertise for today</dd></div>
+          <div class="st" style="--k: 1"><dt>16 years</dt><dd>in digital advertising, almost all clients through referrals</dd></div>
+          <div class="st" style="--k: 1.5"><dt>~70%</dt><dd>more pipeline year over year for Airbyte</dd></div>
         </dl>
+        <div class="rule st" style="--k: 1.8"></div>
+        <figure class="st" style="--k: 2.3">
+          <blockquote><p>“Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+          <figcaption>Colin White, Head of Demand Generation, Clearbit</figcaption>
+        </figure>
       </div>
     </div></div>
 </section>

@@ -79,3 +79,17 @@ Michał: one reveal style instead of several: a slide-in, from above or below de
 - **The Redaction line** now rises word by word straight after line 1 (from 0.67s), and its letters develop through the cuts as they rise.
 - The H1 words are inline-blocks, so the slide applies to them (in v1.43d they only faded).
 - Final positions are unchanged.
+
+## v1.43g · Body at 14px, proof strip after a reference
+
+Michał: body text at 14px (one size fewer in the hero), and better styling for the proof strip after a reference, with a client quote.
+
+- **Text sizes.** The lede and the menu titles are now S (14/1.45). The M style (16) is gone, so the hero uses the H1, L 22, S 14 and the proof numbers. "See results" sits higher with the shorter lede.
+- **Proof strip** (after the reference: rules, large numbers, a client's words):
+  - It is left-aligned on the grid, columns 2–11, from the opening's column line.
+  - From top to bottom: a 2px rule, three facts, a 2px rule, then the Clearbit quote (L 22, 7 columns wide) with its name (S).
+  - The facts: numbers in Hanken 400 at 56–104px, captions S at 66% ink.
+  - The lead line is dropped; the referral fact joins the "16 years" caption.
+  - No eyebrow label (an earlier decision).
+- **Order with the scroll:** rule, the three facts, rule, quote, all with the one 16px slide.
+- Measured at 1280, 1440 and 1920: the strip starts on the H1's column line (127 / 142 / 189), the captions take 2 lines, and the quote takes 2–3 lines.
