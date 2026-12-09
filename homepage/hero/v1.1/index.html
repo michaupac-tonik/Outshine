@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outshine Hero v1.1 · Background</title>
+<style>
+  @font-face { font-family: "Hanken"; src: url(../v1/fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #120806; }
+  .hero { position: relative; height: 100vh; min-height: 640px; overflow: hidden; }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* review switcher: not part of the design */
+  .review {
+    position: fixed; z-index: 10; right: 16px; bottom: 16px;
+    display: grid; gap: 6px; padding: 10px; border-radius: 6px;
+    background: rgba(12,12,14,.82); color: #e9e6e0;
+    font: 500 12px/1 "Hanken", system-ui, sans-serif;
+  }
+  .review .grp { display: flex; gap: 4px; align-items: center; }
+  .review .grp span { width: 58px; color: #8d8a85; }
+  .review button { font: inherit; color: inherit; background: transparent; border: 1px solid #2f3037; border-radius: 4px; padding: 6px 9px; cursor: pointer; }
+  .review button.on { border-color: #f2b35b; color: #f2b35b; }
+</style>
+</head>
+<body>
+<section class="hero" aria-label="Hero background">
+  <canvas id="bg" aria-hidden="true"></canvas>
+</section>
+
+<div class="review" aria-label="Review controls">
+  <div class="grp" id="imgSel"><span>Image</span></div>
+  <div class="grp" id="lookSel"><span>Dither</span></div>
+</div>
+
+<script type="module">
+import { createDither, DEFAULTS } from "../../lib/dither/dither.js";
+
+// Each cover keeps its own focal point so the two figures stay in frame at any desktop width.
+const IMAGES = {
+  A: { src: "img/cover-a.jpg", focusX: 0.62, focusY: 0.35 },
+  B: { src: "img/cover-b.jpg", focusX: 0.66, focusY: 0.30 },
+  C: { src: "img/cover-c.jpg", focusX: 0.60, focusY: 0.40 },
+};
+
+const LOOKS = {
+  Painterly: { mode: "palette", autoPalette: 12, amount: 0.18, matrix: 8, pixel: 2, spread: 1, contrast: 1.04, saturation: 1.1, mix: 1,
+    topSize: 0, topStrength: 0, bottomColor: "#120806", bottomSize: 0.3, bottomStrength: 0.85 },
+  Coarse: { mode: "palette", autoPalette: 8, amount: 0.24, matrix: 4, pixel: 3, spread: 1, contrast: 1.06, saturation: 1.15, mix: 1,
+    topSize: 0, topStrength: 0, bottomColor: "#120806", bottomSize: 0.3, bottomStrength: 0.85 },
+  Pastel: { mode: "palette", autoPalette: 0, amount: 0.22, matrix: 4, pixel: 2, spread: 1, contrast: 1.1, brightness: 0.04, mix: 1,
+    palette: ["#3b2a78", "#6e8cf5", "#5fc4cc", "#c59bf2", "#f5b8e8", "#f6eefc"], topSize: 0, topStrength: 0, bottomSize: 0, bottomStrength: 0 },
+};
+
+const d = createDither(document.getElementById("bg"));
+let img = "C", look = "Painterly";
+
+async function apply() {
+  const I = IMAGES[img];
+  d.set({ ...DEFAULTS, ...structuredClone(LOOKS[look]), focusX: I.focusX, focusY: I.focusY });
+  await d.setImage(I.src);
+  document.querySelectorAll("#imgSel button").forEach((b) => b.classList.toggle("on", b.textContent === img));
+  document.querySelectorAll("#lookSel button").forEach((b) => b.classList.toggle("on", b.textContent === look));
+  document.body.style.background = d.params.bottomStrength > 0 ? d.params.bottomColor : "#120806";
+}
+
+const btns = (host, keys, onPick) => keys.forEach((k) => {
+  const b = document.createElement("button"); b.textContent = k;
+  b.addEventListener("click", () => { onPick(k); apply(); });
+  document.getElementById(host).appendChild(b);
+});
+btns("imgSel", Object.keys(IMAGES), (k) => (img = k));
+btns("lookSel", Object.keys(LOOKS), (k) => (look = k));
+
+new ResizeObserver(() => d.render()).observe(document.getElementById("bg"));
+apply();
+</script>
+</body>
+</html>

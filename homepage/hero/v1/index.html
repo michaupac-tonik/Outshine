@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Outshine Hero v1</title>
+<style>
+  @font-face { font-family: "R100"; src: url(fonts/Redaction_100-Regular.woff2) format("woff2"); font-display: block; }
+  @font-face { font-family: "R70";  src: url(fonts/Redaction_70-Regular.woff2) format("woff2");  font-display: block; }
+  @font-face { font-family: "R50";  src: url(fonts/Redaction_50-Regular.woff2) format("woff2");  font-display: block; }
+  @font-face { font-family: "R35";  src: url(fonts/Redaction_35-Regular.woff2) format("woff2");  font-display: block; }
+  @font-face { font-family: "R20";  src: url(fonts/Redaction_20-Regular.woff2) format("woff2");  font-display: block; }
+  @font-face { font-family: "R10";  src: url(fonts/Redaction_10-Regular.woff2) format("woff2");  font-display: block; }
+  @font-face { font-family: "Redaction"; src: url(fonts/Redaction-Regular.woff2) format("woff2"); font-weight: 400; font-display: block; }
+  @font-face { font-family: "Redaction"; src: url(fonts/Redaction-Bold.woff2) format("woff2"); font-weight: 700; font-display: block; }
+  @font-face { font-family: "Hanken"; src: url(fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; font-display: swap; }
+
+  :root {
+    --ink: #101217;
+    --cream: #F4EEE3;
+    --amber: #F2B35B;
+    --fg: var(--cream);          /* text colour, driven by daylight in JS */
+    --fg-soft: rgba(244,238,227,.78);
+    --line: rgba(244,238,227,.28);
+    --gutter: 64px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--ink); }
+  body {
+    width: 1440px; margin: 0 auto;
+    background: var(--ink); color: var(--fg);
+    font-family: "Hanken", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Scroll track: hero is pinned while the day breaks ---------- */
+  .track { position: relative; height: 300vh; }
+  .stage { position: sticky; top: 0; height: 100vh; min-height: 760px; overflow: hidden; }
+  canvas#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- Navigation (placeholder from v3.11 · 00) ---------- */
+  .nav {
+    position: absolute; z-index: 5; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px var(--gutter);
+    color: var(--fg); transition: color .4s;
+  }
+  .logo { font-weight: 700; font-size: 22px; letter-spacing: -.02em; text-decoration: none; color: inherit; }
+  .nav ul { display: flex; gap: 36px; list-style: none; font-size: 15px; font-weight: 500; }
+  .nav li { opacity: .9; cursor: default; }
+  .nav li span { font-size: 10px; margin-left: 4px; opacity: .7; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    height: 48px; padding: 0 22px; border-radius: 2px;
+    font: 600 15px/1 "Hanken", sans-serif; text-decoration: none; cursor: pointer;
+    transition: background .3s, color .3s, border-color .3s;
+  }
+  .btn-primary { background: var(--amber); color: var(--ink); }
+  .btn-primary:hover { background: #F7C67C; }
+  .btn-ghost { color: var(--fg); border: 1px solid var(--line); }
+  .btn-ghost:hover { border-color: var(--fg); }
+  .nav .btn { height: 42px; padding: 0 18px; font-size: 14px; }
+
+  /* ---------- Copy ---------- */
+  .copy {
+    position: absolute; z-index: 4; left: var(--gutter); top: 50%;
+    transform: translateY(-46%); width: 760px;
+  }
+  .eyebrow {
+    display: flex; align-items: center; gap: 12px;
+    font: 600 12px/1 "Hanken", sans-serif; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--fg-soft); margin-bottom: 28px;
+  }
+  .eyebrow i { display: block; width: 8px; height: 8px; background: var(--amber); }
+  h1 {
+    font-family: "Redaction", serif; font-weight: 400;
+    font-size: 104px; line-height: .98; letter-spacing: -.025em;
+    color: var(--fg);
+  }
+  h1 .w { display: inline-block; white-space: nowrap; }
+  h1 .c { display: inline-block; }
+  .lede {
+    margin-top: 32px; max-width: 520px;
+    font-size: 20px; line-height: 1.45; font-weight: 400; color: var(--fg-soft);
+  }
+  .actions { display: flex; gap: 12px; margin-top: 40px; }
+  .reveal { opacity: 0; transform: translateY(10px); transition: opacity .7s ease, transform .7s ease; }
+  .ready .reveal { opacity: 1; transform: none; }
+  .ready .reveal.d2 { transition-delay: .12s; }
+  .ready .reveal.d3 { transition-delay: .24s; }
+
+  /* ---------- Status panel (product moment, terminal register) ---------- */
+  .panel {
+    position: absolute; z-index: 4; right: var(--gutter); bottom: 56px; width: 392px;
+    background: rgba(13,15,20,.94); color: var(--cream);
+    padding: 20px 22px 22px;
+    font: 500 11px/1 "Hanken", sans-serif; letter-spacing: .1em; text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+  /* corner marks */
+  .panel::before, .panel::after, .panel .cm::before, .panel .cm::after {
+    content: ""; position: absolute; width: 10px; height: 10px; border: 0 solid var(--amber);
+  }
+  .panel::before { top: -6px; left: -6px; border-top-width: 1px; border-left-width: 1px; }
+  .panel::after  { top: -6px; right: -6px; border-top-width: 1px; border-right-width: 1px; }
+  .panel .cm::before { bottom: -6px; left: -6px; border-bottom-width: 1px; border-left-width: 1px; }
+  .panel .cm::after  { bottom: -6px; right: -6px; border-bottom-width: 1px; border-right-width: 1px; }
+
+  .p-head { display: flex; justify-content: space-between; color: rgba(244,238,227,.55); }
+  .p-date { color: var(--cream); }
+  .p-date b { color: var(--amber); font-weight: 500; }
+  .p-rule { height: 1px; background: rgba(244,238,227,.14); margin: 16px 0; }
+  .p-log { list-style: none; display: grid; gap: 11px; min-height: 77px; }
+  .p-log li { display: flex; gap: 10px; opacity: 0; transition: opacity .25s; }
+  .p-log li.on { opacity: 1; }
+  .p-log .t { color: rgba(244,238,227,.45); }
+  .p-log .k { flex: 1; overflow: hidden; white-space: nowrap; }
+  .p-log .k::after { content: " ··································································"; color: rgba(244,238,227,.25); }
+  .p-log .s { color: var(--amber); }
+  .p-bar-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .p-bar-row .pct { color: var(--amber); }
+  .p-bar { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 14px; }
+  .p-bar i { background: rgba(244,238,227,.1); }
+  .p-bar i.on { background: var(--amber); }
+  .p-bar i.edge { background: var(--cream); }
+
+  /* ---------- Scroll hint ---------- */
+  .hint {
+    position: absolute; z-index: 4; left: var(--gutter); bottom: 56px;
+    display: flex; align-items: center; gap: 12px;
+    font: 600 11px/1 "Hanken", sans-serif; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--fg-soft); transition: opacity .4s;
+  }
+  .hint .ln { width: 48px; height: 1px; background: currentColor; position: relative; overflow: hidden; }
+  .hint .ln::after { content: ""; position: absolute; inset: 0; background: var(--amber); transform: translateX(-100%); animation: run 2.2s ease-in-out infinite; }
+  @keyframes run { 60%,100% { transform: translateX(100%); } }
+
+  /* ---------- Next section placeholder ---------- */
+  .next {
+    height: 70vh; background: #F4EEE3; color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font: 600 12px/1 "Hanken", sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: 1;
+  }
+  .next span { opacity: .45; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { transition: none; }
+    .hint .ln::after { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<section class="track" id="hero">
+  <div class="stage">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <nav class="nav" aria-label="Main">
+      <a class="logo" href="#">outshine</a>
+      <ul>
+        <li>Services<span>▾</span></li>
+        <li>Results</li>
+        <li>How we work<span>▾</span></li>
+        <li>About<span>▾</span></li>
+      </ul>
+      <a class="btn btn-primary" href="#">Talk to an expert</a>
+    </nav>
+
+    <div class="copy">
+      <p class="eyebrow reveal"><i></i>Advertising for B2B SaaS and AI companies</p>
+      <h1 id="h1" aria-label="We are as ambitious as our clients.">We are as ambitious as&nbsp;our&nbsp;clients.</h1>
+      <p class="lede reveal d2">Paid search, paid social, display and ABM. We scale the advertising that already works, with a partner who aims as high as you do.</p>
+      <div class="actions reveal d3">
+        <a class="btn btn-primary" href="#">Talk to an expert</a>
+        <a class="btn btn-ghost" href="#results">See results <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+
+    <aside class="panel" aria-hidden="true">
+      <span class="cm"></span>
+      <div class="p-head"><span>Outshine / Accounts</span><span class="p-date" id="pDate">Wed 09.12.26 · <b>05:40</b></span></div>
+      <div class="p-rule"></div>
+      <ul class="p-log" id="pLog">
+        <li><span class="t">05:40</span><span class="k">Paid search</span><span class="s">Live</span></li>
+        <li><span class="t">05:41</span><span class="k">Paid social</span><span class="s">Live</span></li>
+        <li><span class="t">05:41</span><span class="k">Display</span><span class="s">Live</span></li>
+        <li><span class="t">05:42</span><span class="k">ABM</span><span class="s">Live</span></li>
+      </ul>
+      <div class="p-rule"></div>
+      <div class="p-bar-row"><span id="pLabel">Initialising</span><span class="pct" id="pPct">0%</span></div>
+      <div class="p-bar" id="pBar"></div>
+    </aside>
+
+    <div class="hint reveal d3" id="hint"><span class="ln"></span>Scroll for daylight</div>
+  </div>
+</section>
+
+<section class="next" id="results"><span>02 · Proof strip (next section)</span></section>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s) => document.querySelector(s);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+  /* =====================================================================
+     1. Scene painter: an original painterly landscape drawn once on a 2D
+        canvas. Motif: two people on a cloud, risen above the fields.
+     ===================================================================== */
+  const TW = 2160, TH = 1600, HORIZON = 0.63, SUN = [0.74, 0.605], ISLAND = [0.67, 0.31];
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const R = (a, b) => a + rnd() * (b - a);
+
+  function paintScene() {
+    const c = document.createElement("canvas"); c.width = TW; c.height = TH;
+    const g = c.getContext("2d");
+
+    // sky
+    let gr = g.createLinearGradient(0, 0, 0, TH * HORIZON);
+    gr.addColorStop(0, "#5E86C2"); gr.addColorStop(.38, "#9DB6D8");
+    gr.addColorStop(.72, "#E6D6C0"); gr.addColorStop(1, "#F5C58A");
+    g.fillStyle = gr; g.fillRect(0, 0, TW, TH);
+
+    // sun glow
+    const sx = SUN[0] * TW, sy = SUN[1] * TH;
+    gr = g.createRadialGradient(sx, sy, 0, sx, sy, TW * .42);
+    gr.addColorStop(0, "rgba(255,236,190,1)"); gr.addColorStop(.12, "rgba(255,214,150,.75)");
+    gr.addColorStop(.45, "rgba(250,190,130,.18)"); gr.addColorStop(1, "rgba(250,190,130,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, TW, TH);
+
+    // wind streaks (brush strokes across the sky)
+    g.lineCap = "round";
+    for (let i = 0; i < 520; i++) {
+      const y = R(0, TH * HORIZON * .9), x = R(-200, TW), len = R(80, 420), bend = R(-30, 10);
+      g.strokeStyle = `rgba(255,250,240,${R(.04, .16)})`; g.lineWidth = R(1, 4);
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len / 2, y + bend, x + len, y + R(-24, 6)); g.stroke();
+    }
+
+    // clouds
+    const cloud = (cx, cy, w, h, n, warm) => {
+      for (let i = 0; i < n; i++) {
+        const x = cx + R(-w / 2, w / 2), y = cy + R(-h / 2, h / 2) * (1 - Math.abs(x - cx) / w);
+        const r = R(h * .35, h * .9);
+        let rg = g.createRadialGradient(x, y + r * .35, 0, x, y + r * .35, r);
+        rg.addColorStop(0, "rgba(176,164,190,.42)"); rg.addColorStop(1, "rgba(176,164,190,0)");
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y + r * .35, r, 0, 7); g.fill();
+        rg = g.createRadialGradient(x - r * .2, y - r * .25, 0, x, y, r);
+        rg.addColorStop(0, warm ? "rgba(255,240,215,.95)" : "rgba(255,252,245,.9)");
+        rg.addColorStop(.6, "rgba(250,236,222,.45)"); rg.addColorStop(1, "rgba(250,236,222,0)");
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+    };
+    cloud(TW * .16, TH * .18, 520, 120, 38);
+    cloud(TW * .44, TH * .1, 380, 80, 24);
+    cloud(TW * .9, TH * .16, 460, 110, 32);
+    cloud(TW * .3, TH * .44, 640, 70, 30, true);
+    cloud(TW * .9, TH * .5, 380, 60, 20, true);
+    cloud(TW * .06, TH * .56, 300, 40, 14, true);
+
+    // ridges
+    const ridge = (base, amp, f, top, bot, strokes, strokeCol) => {
+      const ph = [R(0, 6), R(0, 6), R(0, 6)];
+      const yAt = (x) => TH * base + Math.sin(x * f + ph[0]) * amp + Math.sin(x * f * 2.3 + ph[1]) * amp * .45 + Math.sin(x * f * 5.1 + ph[2]) * amp * .12;
+      g.beginPath(); g.moveTo(0, TH);
+      for (let x = 0; x <= TW; x += 8) g.lineTo(x, yAt(x));
+      g.lineTo(TW, TH); g.closePath();
+      const lg = g.createLinearGradient(0, TH * base - amp, 0, TH); lg.addColorStop(0, top); lg.addColorStop(1, bot);
+      g.fillStyle = lg; g.fill();
+      g.save(); g.clip();
+      for (let i = 0; i < strokes; i++) {
+        const x = R(0, TW), y0 = yAt(x), y = R(y0, TH);
+        const l = R(6, 26) * (0.4 + (y - TH * base) / (TH * (1 - base)));
+        g.strokeStyle = strokeCol(rnd()); g.lineWidth = R(1, 3);
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + R(-3, 5), y - l); g.stroke();
+      }
+      g.restore();
+      return yAt;
+    };
+    ridge(.635, 14, .004, "#A7AFC8", "#C3B9BD", 0, null);
+    ridge(.665, 26, .003, "#9AA27A", "#B3A46A", 900, (r) => `rgba(${r > .5 ? "214,196,130" : "120,124,80"},.35)`);
+    const mid = ridge(.735, 40, .0024, "#BC9C4E", "#9D7A36", 2600, (r) => `rgba(${r > .55 ? "236,206,130" : "128,94,40"},.4)`);
+    // a lone tree on the mid ridge
+    const tx = TW * .46, ty = mid(tx);
+    g.fillStyle = "#3D3A26"; g.fillRect(tx - 3, ty - 34, 6, 36);
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${R(44, 66)},${R(60, 78)},${R(34, 44)},.9)`; g.beginPath(); g.arc(tx + R(-30, 30), ty - 48 + R(-18, 16), R(10, 20), 0, 7); g.fill(); }
+    ridge(.83, 56, .0019, "#D8A84E", "#94612A", 5200, (r) => `rgba(${r > .5 ? "248,216,140" : "140,92,40"},.42)`);
+    ridge(.94, 44, .0026, "#C48C3C", "#6A4218", 4200, (r) => `rgba(${r > .5 ? "238,190,110" : "92,58,22"},.45)`);
+
+    // the floating cloud with two figures
+    const ix = ISLAND[0] * TW, iy = ISLAND[1] * TH;
+    cloud(ix, iy + 18, 230, 46, 26, true);
+    const person = (x, y, h, lean) => {
+      g.fillStyle = "#26222C";
+      g.beginPath(); g.arc(x, y - h + h * .09, h * .085, 0, 7); g.fill();                 // head
+      g.beginPath();                                                                      // body
+      g.moveTo(x - h * .11, y - h * .8); g.lineTo(x + h * .11, y - h * .8);
+      g.lineTo(x + h * .1 + lean, y - h * .38); g.lineTo(x - h * .1 + lean, y - h * .38); g.closePath(); g.fill();
+      g.fillRect(x - h * .085 + lean, y - h * .4, h * .07, h * .4);                       // legs
+      g.fillRect(x + h * .015 + lean, y - h * .4, h * .07, h * .4);
+    };
+    person(ix - 22, iy - 2, 64, 0);
+    person(ix + 20, iy - 2, 70, 1);
+    // pointing arm of the second figure, toward the sun
+    g.strokeStyle = "#26222C"; g.lineWidth = 5; g.beginPath(); g.moveTo(ix + 28, iy - 54); g.lineTo(ix + 52, iy - 66); g.stroke();
+    cloud(ix + 4, iy + 26, 200, 30, 16, true);   // cloud lip over the feet
+    return c;
+  }
+
+  function glyphAtlas() {
+    const chars = " .·:-=+*#%@";
+    const cw = 32, ch = 48, c = document.createElement("canvas");
+    c.width = cw * chars.length; c.height = ch;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#fff"; g.font = '40px "R100", monospace'; g.textAlign = "center"; g.textBaseline = "middle";
+    [...chars].forEach((k, i) => g.fillText(k, i * cw + cw / 2, ch / 2 + 2));
+    return { canvas: c, n: chars.length };
+  }
+
+  /* =====================================================================
+     2. WebGL: night/day grade, sunrise reveal, ordered dither, ASCII intro
+     ===================================================================== */
+  const FRAG = `
+  precision highp float;
+  uniform sampler2D uScene, uGlyphs;
+  uniform vec2 uRes; uniform float uDpr, uIntro, uDay, uCam, uTime, uGlyphN;
+  uniform vec2 uSun, uIsland;
+
+  float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
+  float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
+  float bayer8(vec2 a){ return bayer4(.5 * a) * .25 + bayer2(a); }
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+  // camera: cover-fit the scene, then rise and push toward the island
+  float zoom(){ return 1. + .16 * uCam; }
+  vec2 camCenter(){
+    float hf = (${TW}. / ${TH}.) / (uRes.x / uRes.y);
+    float z = zoom(), hh = hf * .5 / z;
+    float cy = mix(1. - hf * .5, uIsland.y + .12, uCam);
+    float cx = mix(.5, .5 + (uIsland.x - .5) * .35, uCam);
+    return vec2(cx, clamp(cy, hh, 1. - hh));
+  }
+  vec2 toTex(vec2 s){
+    float hf = (${TW}. / ${TH}.) / (uRes.x / uRes.y);
+    vec2 c = camCenter(); float z = zoom();
+    return vec2(c.x + (s.x - .5) / z, c.y + (s.y - .5) * hf / z);
+  }
+  vec2 toScreen(vec2 t){
+    float hf = (${TW}. / ${TH}.) / (uRes.x / uRes.y);
+    vec2 c = camCenter(); float z = zoom();
+    return vec2((t.x - c.x) * z + .5, (t.y - c.y) * z / hf + .5);
+  }
+
+  // how far daylight has spread at screen point s (0 night .. 1 day)
+  float daylight(vec2 s){
+    vec2 sun = toScreen(uSun);
+    float d = length((s - sun) * vec2(uRes.x / uRes.y, 1.));
+    float front = uDay * 2.6 - .25;
+    return smoothstep(front, front - .45, d);
+  }
+
+  vec3 nightGrade(vec3 c, vec2 t){
+    float l = dot(c, vec3(.3, .59, .11));
+    vec3 n = vec3(.035, .045, .10) + l * l * vec3(.30, .38, .62);
+    // stars above the horizon
+    vec2 sp = floor(t * vec2(900., 660.));
+    float st = step(.9965, hash(sp)) * step(t.y, .55) * (.6 + .4 * sin(uTime * 2. + hash(sp + 3.) * 30.));
+    return n + st * vec3(.9, .9, .8);
+  }
+
+  vec3 shade(vec2 s, float dayMask){
+    vec2 t = toTex(s);
+    vec3 c = texture2D(uScene, t).rgb;
+    return mix(nightGrade(c, t), c, dayMask);
+  }
+
+  void main(){
+    vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);  // device px, top-left origin
+    vec2 s = p / uRes;
+
+    // --- dithered layer -----------------------------------------------------
+    float cell = mix(7., 2., smoothstep(.35, 1., uIntro)) * uDpr;
+    vec2 cc = floor(p / cell);
+    vec2 cs = (cc + .5) * cell / uRes;
+    float b = bayer8(cc);
+    float dm = daylight(cs);
+    float dmD = step(b, dm);                                      // dithered sunrise edge
+    vec3 col = shade(cs, dmD);
+    float lv = 5.;
+    vec3 dith = floor(col * (lv - 1.) + b) / (lv - 1.);
+
+    // --- painterly layer ----------------------------------------------------
+    vec3 paint = shade(s, mix(daylight(s), dmD, .5));
+
+    float ditherAmt = mix(1., .34, smoothstep(.6, 1., uIntro));
+    vec3 outc = mix(paint, dith, ditherAmt);
+
+    // gentle scrim behind the copy (left)
+    float scrim = (1. - smoothstep(.0, .62, s.x)) * .16;
+    outc *= 1. - scrim * (1. - daylight(vec2(.25, .5)) * .6);
+
+    // --- ASCII intro (terminal) --------------------------------------------
+    vec2 ac = vec2(9., 15.) * uDpr;
+    vec2 ai = floor(p / ac);
+    vec2 as = (ai + .5) * ac / uRes;
+    vec3 ag = shade(as, 0.);
+    float l = clamp(dot(ag, vec3(.3, .59, .11)) * 2.6, 0., .999);
+    float gi = floor(l * uGlyphN);
+    vec2 gu = vec2((gi + fract(p.x / ac.x)) / uGlyphN, fract(p.y / ac.y));
+    float g = texture2D(uGlyphs, gu).r;
+    vec3 ascii = mix(vec3(.055, .06, .08), vec3(.95, .70, .36) * (.45 + l), g);
+    float showAscii = step(uIntro * 1.15, hash(ai) * .85 + (1. - as.y) * .15);
+    outc = mix(outc, ascii, showAscii);
+
+    gl_FragColor = vec4(outc, 1.);
+  }`;
+  const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+
+  const canvas = $("#scene");
+  const gl = canvas.getContext("webgl", { antialias: false, premultipliedAlpha: false });
+  const state = { intro: 0, day: 0, cam: 0 };
+
+  function makeGL(sceneCanvas, atlas) {
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tex = (unit, src, filter) => {
+      const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    };
+    tex(0, sceneCanvas, gl.LINEAR); tex(1, atlas.canvas, gl.LINEAR);
+    const U = (n) => gl.getUniformLocation(prog, n);
+    gl.uniform1i(U("uScene"), 0); gl.uniform1i(U("uGlyphs"), 1); gl.uniform1f(U("uGlyphN"), atlas.n);
+    gl.uniform2f(U("uSun"), SUN[0], SUN[1]); gl.uniform2f(U("uIsland"), ISLAND[0], ISLAND[1]);
+    const u = { res: U("uRes"), dpr: U("uDpr"), intro: U("uIntro"), day: U("uDay"), cam: U("uCam"), time: U("uTime") };
+    return (t) => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+      gl.uniform2f(u.res, w, h); gl.uniform1f(u.dpr, dpr);
+      gl.uniform1f(u.intro, state.intro); gl.uniform1f(u.day, state.day); gl.uniform1f(u.cam, state.cam); gl.uniform1f(u.time, t / 1000);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+  }
+
+  /* =====================================================================
+     3. H1: every letter steps from Redaction 100 down to Redaction
+     ===================================================================== */
+  const CUTS = ["R100", "R70", "R50", "R35", "R20", "R10", "Redaction"];
+  function splitH1() {
+    const h1 = $("#h1"), text = h1.textContent; h1.textContent = "";
+    const cs = [];
+    text.split(" ").forEach((word, wi, arr) => {
+      const w = document.createElement("span"); w.className = "w"; w.setAttribute("aria-hidden", "true");
+      [...word].forEach((ch) => { const c = document.createElement("span"); c.className = "c"; c.textContent = ch; c.style.fontFamily = CUTS[0]; w.appendChild(c); cs.push(c); });
+      h1.appendChild(w); if (wi < arr.length - 1) h1.appendChild(document.createTextNode(" "));
+    });
+    return cs;
+  }
+  function resolveH1(cs, start) {
+    const plan = cs.map((c, i) => ({ c, at: start + i * 28 + Math.random() * 520, step: 0 }));
+    return (now) => {
+      let done = true;
+      for (const p of plan) {
+        const k = Math.min(CUTS.length - 1, Math.max(0, Math.floor((now - p.at) / 85)));
+        if (k !== p.step) { p.step = k; p.c.style.fontFamily = CUTS[k]; }
+        if (k < CUTS.length - 1) done = false;
+      }
+      return done;
+    };
+  }
+
+  /* =====================================================================
+     4. Panel: log lines, segmented bar, clock tied to daylight
+     ===================================================================== */
+  const bar = $("#pBar"), SEG = 24;
+  for (let i = 0; i < SEG; i++) bar.appendChild(document.createElement("i"));
+  const segs = [...bar.children], logs = [...document.querySelectorAll("#pLog li")];
+  function setBar(v, label) {
+    const n = Math.round(v * SEG);
+    segs.forEach((s, i) => { s.className = i < n - 1 ? "on" : i === n - 1 ? "edge" : ""; });
+    $("#pPct").textContent = Math.round(v * 100) + "%";
+    if (label) $("#pLabel").textContent = label;
+  }
+  function setClock(day) {
+    const m = 5 * 60 + 40 + Math.round(day * 105);   // 05:40 → 07:25
+    $("#pDate").innerHTML = `Wed 09.12.26 · <b>${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}</b>`;
+  }
+
+  /* text colour follows the daylight reaching the copy */
+  const NIGHT = [244, 238, 227], DAY = [18, 20, 26];
+  function setInk(day) {
+    // same spread formula as the shader, evaluated at the copy's position
+    const k = smooth(.42, .62, day);
+    const c = NIGHT.map((v, i) => Math.round(v + (DAY[i] - v) * k));
+    const root = document.documentElement.style;
+    root.setProperty("--fg", `rgb(${c})`);
+    root.setProperty("--fg-soft", `rgba(${c},.78)`);
+    root.setProperty("--line", `rgba(${c},.3)`);
+  }
+
+  /* =====================================================================
+     5. Timeline
+     ===================================================================== */
+  const track = $("#hero");
+  function readScroll() {
+    const r = track.getBoundingClientRect(), max = track.offsetHeight - innerHeight;
+    const p = clamp(-r.top / max);
+    state.day = smooth(.04, .82, p);
+    state.cam = smooth(0, 1, p);
+    $("#hint").style.opacity = p > .06 ? 0 : "";
+    return p;
+  }
+
+  (async () => {
+    await Promise.all([...CUTS, "Hanken"].map((f) => document.fonts.load(`40px "${f}"`)));
+    const chars = splitH1();
+    const draw = makeGL(paintScene(), glyphAtlas());
+    const t0 = performance.now();
+    const INTRO = reduce ? 1 : 1900;
+    const h1Tick = resolveH1(chars, t0 + (reduce ? -9999 : 900));
+    let h1Done = false, readyShown = false;
+
+    const frame = (now) => {
+      const e = now - t0;
+      state.intro = clamp(e / INTRO);
+      const p = readScroll();
+      if (!h1Done) h1Done = h1Tick(now);
+      if (state.intro < 1) {
+        setBar(state.intro, "Initialising");
+        logs.forEach((li, i) => li.classList.toggle("on", state.intro > .18 + i * .17));
+      } else {
+        logs.forEach((li) => li.classList.add("on"));
+        setBar(state.day, "Daylight");
+        if (!readyShown) { document.body.classList.add("ready"); readyShown = true; }
+      }
+      setClock(state.day);
+      setInk(state.day);
+      draw(now);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  })();
+})();
+</script>
+</body>
+</html>
