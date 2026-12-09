@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outshine Hero v1.43 · Proof strip with a quote</title>
+<title>Outshine Hero v1.43 · A calmer proof strip</title>
 <link rel="preload" href="../v1/fonts/Redaction_100-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../v1/fonts/Redaction_70-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../v1/fonts/Redaction_50-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -293,21 +293,21 @@
                color: var(--ink); text-align: center; pointer-events: none; }
   .interlude .st { --a: clamp(0, calc((var(--say, 0) - var(--k, 0) * .14) / .5), 1);
                    opacity: var(--a); transform: translateY(calc((1 - var(--a)) * 16px)); }   /* v1.43f: the one slide-in, from below */
-  /* v1.43g (Michał, after a reference): the strip sits on the grid, columns 2–11 (the opening's column line),
-     left-aligned: a rule, three facts with large numbers, a rule, then a client in their own words. */
+  /* v1.43i (Michał): calmer, and in the hero's own sizes. No rules (they competed with the nav's line); the numbers
+     are set like the H1's Hanken line, everything else is S 14 like the lede. On the grid: three facts of three
+     columns each (columns 2–10, from the H1's column line), the quote under them, as wide as four columns. */
   .interlude { place-items: center start; }
   .strip { --col: calc((100vw - 2 * var(--nav-pad) - (var(--cols) - 1) * var(--gutter)) / var(--cols));
            margin-left: calc((var(--open-col) - 1) * (var(--col) + var(--gutter)));
-           width: calc(10 * var(--col) + 9 * var(--gutter)); text-align: left; }
-  .strip .rule { height: 2px; background: rgba(33, 33, 33, .16); }
-  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); margin: 0;
-           padding: clamp(28px, 4.5vh, 44px) 0 clamp(26px, 4vh, 40px); }
-  .facts dt { font: 400 clamp(56px, 5.6vw, 104px)/.9 "Hanken", system-ui, sans-serif; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-  .facts dd { margin: 14px 0 0; font: var(--t-s); color: rgba(33, 33, 33, .66); max-width: 16em; text-wrap: balance; }
-  .strip figure { margin: clamp(28px, 4.5vh, 44px) 0 0; max-width: calc(7 * var(--col) + 6 * var(--gutter)); }
+           width: calc(9 * var(--col) + 8 * var(--gutter)); text-align: left; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); margin: 0; }
+  .facts dt { font: 400 clamp(48px, 4.52vw, 88px)/.776 "Hanken", system-ui, sans-serif; letter-spacing: -.0108em;
+              font-variant-numeric: tabular-nums; }   /* = the H1's first line */
+  .facts dd { margin: 18px 0 0; font: var(--t-s); color: rgba(33, 33, 33, .66); max-width: 15em; text-wrap: balance; }
+  .strip figure { margin: clamp(40px, 7vh, 72px) 0 0; max-width: calc(4 * var(--col) + 3 * var(--gutter)); }
   .strip blockquote { margin: 0; }
-  .strip blockquote p { margin: 0; font: var(--t-l); letter-spacing: -.01em; text-wrap: balance; }
-  .strip figcaption { margin-top: 16px; font: var(--t-s); color: rgba(33, 33, 33, .66); }
+  .strip blockquote p { margin: 0; font: var(--t-s); text-wrap: balance; }
+  .strip figcaption { margin-top: 8px; font: var(--t-s); color: rgba(33, 33, 33, .66); }
   @media (prefers-reduced-transparency: reduce) {
     .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 12, 6, .6); }
   }
@@ -371,14 +371,12 @@
          through referrals) and the Airbyte result; the quote is the client's own words (Clearbit), as in v1.28. -->
     <div class="interlude">
       <div class="strip">
-        <div class="rule st" style="--k: 0"></div>
         <dl class="facts">
-          <div class="st" style="--k: .5"><dt>21</dt><dd>B2B SaaS and AI companies we advertise for today</dd></div>
-          <div class="st" style="--k: 1"><dt>16 years</dt><dd>in digital advertising, almost all clients through referrals</dd></div>
-          <div class="st" style="--k: 1.5"><dt>~70%</dt><dd>more pipeline year over year for Airbyte</dd></div>
+          <div class="st" style="--k: 0"><dt>21</dt><dd>B2B SaaS and AI companies we advertise for today</dd></div>
+          <div class="st" style="--k: .5"><dt>16 years</dt><dd>in digital advertising, almost all clients through referrals</dd></div>
+          <div class="st" style="--k: 1"><dt>~70%</dt><dd>more pipeline year over year for Airbyte</dd></div>
         </dl>
-        <div class="rule st" style="--k: 1.8"></div>
-        <figure class="st" style="--k: 2.3">
+        <figure class="st" style="--k: 1.6">
           <blockquote><p>“Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
           <figcaption>Colin White, Head of Demand Generation, Clearbit</figcaption>
         </figure>

@@ -101,3 +101,15 @@ Michał: the scroll should lighten the background a little sooner, so the proof 
 - **Before:** the frame started leaning toward `--light` at progress 0.45 (up to 30%), after the strip was already in.
 - **Now:** it washes up to 55% between progress 0.10 and 0.30, just ahead of the strip (0.18–0.38). The wash holds until the dissolve (`DIVE.proofWash`, `DIVE.proofWashAt`).
 - **Contrast (1440):** behind the strip, the darkest 10% of the frame against the ink text went from about 7.1:1 to about 9.4:1. The median rose from 10.6:1 to 11.3:1. These come from a canvas readback in a background tab, so read them as a comparison, not exact values.
+
+## v1.43i · A calmer proof strip, in the hero's sizes
+
+Michał: the proof module is still busy. Its lines compete with the nav's line, and its sizes feel like a different category from the hero's.
+
+- **No rules.** Both 2px lines are gone; spacing alone separates the facts from the quote.
+- **Only hero sizes.**
+  - The numbers are set like the H1's Hanken line (48–88px, line height .776, same tracking): at 1280 / 1440 / 1920 they match the H1's size exactly (58 / 65 / 87px).
+  - Captions, the quote and its name are S 14 like the lede; the captions and the name are at 66% ink.
+  - The 56–104px number size and the L 22 quote are gone.
+- **On the grid.** There are three facts of three columns each (columns 2–10, from the H1's column line). The quote starts on the same line under them, four columns wide (2–4 lines depending on width).
+- **Order with the scroll:** the three facts, then the quote.
