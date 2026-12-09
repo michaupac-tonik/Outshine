@@ -56,6 +56,11 @@ export const DEFAULTS = {
   layerEvolve: 0,                    // strength inside the moving layer (the main cloud)
   protectX: 0.5, protectY: 0.5,      // ellipse kept rigid inside the layer (figures and their feet)…
   protectRX: 0, protectRY: 0,        // …radii (0 = off)
+  protectSoft: 0.25,                 // soft edge of the protect ellipse: from 1-soft to 1+soft of its radius
+  // cloud core: extra, larger rolling and travelling light, for a low-contrast cloud centre
+  coreX: 0.5, coreY: 0.5, coreRX: 0, coreRY: 0,   // ellipse (0 = off)
+  coreEvolve: 0,                     // warp strength (UV), at half the evolveScale
+  coreShade: 0,                      // light/shadow drifting across the puffs (0..0.2)
 };
 
 const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
@@ -74,7 +79,8 @@ uniform float uOverscan; uniform vec2 uParallax;
 uniform vec4 uLayer; uniform float uLayerFeather; uniform vec2 uLayerOffset;
 uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
-uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect;
+uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect; uniform float uProtectSoft;
+uniform vec4 uCore; uniform float uCoreEvo, uCoreShade;
 
 float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -136,8 +142,23 @@ vec3 sampleImg(vec2 s){
   }
   if (uLayerEvo > 0. && m > 0.) {
     float keep = 0.;
-    if (uProtect.z > 0.) keep = 1. - smoothstep(.75, 1.25, length((t - uProtect.xy) / uProtect.zw));
+    if (uProtect.z > 0.) keep = 1. - smoothstep(1. - uProtectSoft, 1. + uProtectSoft, length((t - uProtect.xy) / uProtect.zw));
     evo += uLayerEvo * m * (1. - keep);
+  }
+  // cloud core: slow, larger rolling + light, figures protected
+  float shade = 1.;
+  if (uCore.z > 0. && (uCoreEvo > 0. || uCoreShade > 0.)) {
+    float keepC = uProtect.z > 0. ? 1. - smoothstep(1. - uProtectSoft, 1. + uProtectSoft, length((t - uProtect.xy) / uProtect.zw)) : 0.;
+    float cm = (1. - smoothstep(.45, 1., length((t - uCore.xy) / uCore.zw))) * (1. - keepC);
+    if (cm > 0.) {
+      float T = uEvoTime;
+      vec2 q = t * uEvoScale * .5 * vec2(1., 1.5);
+      vec2 n = vec2(fbm(q + vec2(T * .7, -T * .4)) - fbm(q * 1.2 + vec2(-T * .5, T * .6) + 2.7),
+                    fbm(q + vec2(-T * .4, T * .8) + 6.1) - fbm(q * .8 + vec2(T * .6, -T * .5) + 9.3));
+      t += n * uCoreEvo * cm;
+      float l = fbm(t * uEvoScale * .6 + vec2(T * .9, T * .35)) - .5;
+      shade = 1. + l * 2. * uCoreShade * cm;
+    }
   }
   if (evo > 0.) {
     vec2 q = t * uEvoScale * vec2(1., 1.6);
@@ -160,9 +181,9 @@ vec3 sampleImg(vec2 s){
     float f1 = fract(uDriftPhase), f2 = fract(uDriftPhase + .5);
     vec3 c1 = texture2D(uImg, t - dir * f1).rgb;
     vec3 c2 = texture2D(uImg, t - dir * f2).rgb;
-    return mix(c1, c2, abs(1. - 2. * f1));
+    return mix(c1, c2, abs(1. - 2. * f1)) * shade;
   }
-  return texture2D(uImg, t).rgb;
+  return texture2D(uImg, t).rgb * shade;
 }
 
 vec3 adjust(vec3 c){
@@ -277,7 +298,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -313,6 +334,10 @@ export function createDither(canvas, initial = {}) {
     gl.uniform1f(U.uLayerEvo, P.layerEvolve);
     gl.uniform2f(U.uHorizonBand, P.horizonY0, P.horizonY1);
     gl.uniform4f(U.uProtect, P.protectX, P.protectY, P.protectRX, P.protectRY || P.protectRX);
+    gl.uniform1f(U.uProtectSoft, P.protectSoft);
+    gl.uniform4f(U.uCore, P.coreX, P.coreY, P.coreRX, P.coreRY || P.coreRX);
+    gl.uniform1f(U.uCoreEvo, P.coreEvolve);
+    gl.uniform1f(U.uCoreShade, P.coreShade);
     gl.uniform1f(U.uBright, P.brightness);
     gl.uniform1f(U.uContrast, P.contrast);
     gl.uniform1f(U.uSat, P.saturation);
