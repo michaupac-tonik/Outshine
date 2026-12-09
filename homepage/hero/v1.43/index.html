@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outshine Hero v1.43 · Mega menu motion and type</title>
+<title>Outshine Hero v1.43 · Mega menu card, nav pills</title>
 <link rel="preload" href="../v1/fonts/Redaction_100-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../v1/fonts/Redaction_70-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../v1/fonts/Redaction_50-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -131,17 +131,19 @@
   .nav a, .nav button { font: inherit; color: inherit; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
   .logo { justify-self: start; display: flex; color: var(--gold); transition: color .3s; }
   .logo svg { display: block; width: 128px; height: auto; }
-  .links { display: flex; gap: 36px; }
-  .links a, .links button { position: relative; display: inline-flex; align-items: center; gap: 7px; height: var(--nav-h); }
-  .links a::after, .links button::after {        /* hover: a hairline grows under the label */
-    content: ""; position: absolute; left: 0; right: 0; bottom: 9px; height: 1px; background: currentColor;
-    transform: scaleX(0); transform-origin: left; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
-  .links a:hover::after, .links button:hover::after, .links button[aria-expanded="true"]::after { transform: scaleX(1); }
-  .links button::after { right: 15px; }                               /* the hairline runs under the label, not the chevron */
+  /* v1.43b (after solidroad.com): a link's hover is a translucent pill the shape of a button (40px) */
+  .links { display: flex; gap: 4px; }
+  .links a, .links button { position: relative; display: inline-flex; align-items: center; gap: 7px; height: var(--nav-h);
+    padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, 0); transition: background-color .45s var(--mm-ease); }
+  .links a:hover, .links button:hover, .links button[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
+  html.nav-dark .links a:hover, html.nav-dark .links button:hover { background: rgba(33, 33, 33, .06); }
+  /* v1.43b: a hairline under the nav on the page margins, like the one over the logos */
+  .nav::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 1.5px; background: rgba(255, 255, 255, .36); transition: background-color .3s; }
+  html.nav-dark .nav::after { background: rgba(33, 33, 33, .14); }
   .chev { width: 8px; height: 8px; margin-left: -1px; opacity: .8; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
   .links button[aria-expanded="true"] .chev { transform: rotate(180deg); }
   .nav .cta { justify-self: end; padding: 0 9px 0 18px; background: var(--cream); color: var(--ink); }   /* beats the nav's link reset */
-  html.mega-open .nav .cta, html.nav-dark .nav .cta { background: var(--ink); color: var(--cream); --fill: #F8F6F0; --fill-text: var(--ink); }
+  html.nav-dark .nav .cta { background: var(--ink); color: var(--cream); --fill: #F8F6F0; --fill-text: var(--ink); }
   .nav :focus-visible { outline: 1px solid currentColor; outline-offset: 6px; }
   /* ---- The O is the sun (moodboard: "Sun = the gold logo circle. The only light source in every scene").
      A copy of the logo's O sits exactly on it from the first frame, glowing on the black; the dawn is built
@@ -153,20 +155,27 @@
   .logo { filter: drop-shadow(0 0 calc((1 - var(--ui)) * 14px) rgba(230, 198, 128, .5)); }
   @media (prefers-reduced-motion: reduce) { .sun { display: none; } }
   /* dark type when the menu is open, and over the light section after the flight */
-  html.mega-open .nav, html.nav-dark .nav { color: var(--ink); }
-  html.mega-open .logo, html.nav-dark .logo { color: var(--ink); }
+  html.nav-dark .nav { color: var(--ink); }
+  html.nav-dark .logo { color: var(--ink); }
 
   /* ---- Mega menu (v1.43, after solidroad.com): one cream shell from the top edge on the page's 12 columns.
      It grows to the open panel's height and, when you move between menus, morphs to the next one's height
      while the content crossfades sideways in the direction you moved. Items are rows: a hairline, a title,
      a dimmed line under it; hover tints the row and slides a gold chevron in. */
   :root { --mm-ease: cubic-bezier(.6, 0, .05, 1); --mm-t: .5s; }
-  .mega { position: fixed; z-index: 5; top: 0; left: 0; right: 0; color: var(--ink); background: var(--cream);
-          height: 0; overflow: hidden; visibility: hidden;
-          transition: height var(--mm-t) var(--mm-ease), visibility 0s var(--mm-t); }
-  .mega.open { height: var(--mh, 0px); visibility: visible; transition-delay: 0s; }
+  /* v1.43b (Michał): the open menu is a card of its own with round corners, hanging under the nav's hairline
+     on the page margins. It opens like Solidroad's (from 96% and transparent, from its top edge); between menus
+     it keeps its place and only morphs its height. */
+  .mega { position: fixed; z-index: 5; top: calc(var(--nav-top) + var(--nav-h) + 18px); left: var(--nav-pad); right: var(--nav-pad);
+          color: var(--ink); background: var(--cream); border-radius: 20px; overflow: hidden;
+          box-shadow: 0 24px 60px -20px rgba(18, 12, 6, .45);
+          height: var(--mh, 0px); opacity: 0; transform: translateY(-6px) scale(.96); transform-origin: 50% 0; visibility: hidden;
+          transition: height var(--mm-t) var(--mm-ease), opacity .3s ease, transform .35s var(--mm-ease), visibility 0s .35s; }
+  .mega.open { opacity: 1; transform: none; visibility: visible;
+               transition: height var(--mm-t) var(--mm-ease), opacity .35s ease, transform var(--mm-t) var(--mm-ease), visibility 0s; }
+  .mega.instant { transition: none; }
   .mm { position: absolute; left: 0; right: 0; top: 0;
-        padding: calc(var(--nav-top) + var(--nav-h) + 32px) var(--nav-pad) 40px;
+        padding: 28px 24px 32px;
         display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: start;
         visibility: hidden; pointer-events: none; }
   .mm.on { visibility: visible; pointer-events: auto; }
@@ -199,7 +208,7 @@
                        transition: border-color .3s; }
   .mm .feature .more:hover { border-color: var(--ink); }
   @media (prefers-reduced-motion: reduce) {
-    .mega, .mm > *, .mm.on > *, .mm .row, .mm .row::after { transition-duration: 0s !important; transition-delay: 0s !important; }
+    .mega, .mega.open, .mm > *, .mm.on > *, .mm .row, .mm .row::after, .links a, .links button { transition-duration: 0s !important; transition-delay: 0s !important; }
   }
   .scrim { position: fixed; inset: 0; z-index: 4; background: rgba(18, 12, 6, .38);
            -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; visibility: hidden; transition: opacity var(--mm-t) var(--mm-ease), visibility 0s var(--mm-t); }
@@ -251,8 +260,7 @@
   .foot { position: absolute; left: var(--nav-pad); right: var(--nav-pad); bottom: clamp(20px, 3.2vh, 34px);
           display: flex; align-items: center; justify-content: space-between; gap: 48px;
           padding-top: clamp(18px, 2.6vh, 26px); border-top: 1.5px solid rgba(255, 255, 255, .36); }
-  .foot::before, .foot::after { content: ""; position: absolute; top: -5.5px; width: 1.5px; height: 10px; background: rgba(255, 255, 255, .6); }
-  .foot::before { left: 0; } .foot::after { right: 0; }   /* end ticks: the hairline reads as a measured rule */
+  /* v1.43b (Michał): no end ticks on the hairline */
   /* v1.32 (Michał): the right end closes the bar with the agency's partner status, from the badges in the
      outshine.com footer. Set as text in S (the official badges are full-colour and must not be recoloured):
      the platform in white, the status dimmed, thin dots between. */
@@ -698,9 +706,12 @@ function openDd(btn) {
     prev.style.setProperty("--dir", -dir); prev.classList.remove("on"); openBtn.setAttribute("aria-expanded", "false");
     next.style.setProperty("--dir", dir);
   } else next.style.setProperty("--dir", 0);
+  const fresh = !openBtn;
   next.getBoundingClientRect();                       // commit the start position before it slides in
   next.classList.add("on"); btn.setAttribute("aria-expanded", "true"); openBtn = btn;
-  fitShell(); shell.classList.add("open");
+  if (fresh) { shell.classList.add("instant"); fitShell(); shell.getBoundingClientRect(); shell.classList.remove("instant"); }
+  else fitShell();
+  shell.classList.add("open");
   document.documentElement.classList.add("mega-open");
 }
 function closeDd(now) {
