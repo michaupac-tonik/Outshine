@@ -81,6 +81,9 @@ export const DEFAULTS = {
   nightDetail: 0.55,                 // how much of the image shows through the night (low = fewer details)
   glowColor: "#e3946a",              // the warm light running ahead of the front
   stars: 1,                          // 0..1
+  dawnMono: false,                   // true: loader style — black → greyscale (brightest first) → colour, instead of the blue night
+  dawnExposure: 1,                   // mono style: 0 = black, 1 = full greyscale image (drive it before `dawn`)
+  dawnBand: 0.45,                    // width of the soft edge of the light front
   nightPalette: ["#080c22", "#141a3c", "#26305e", "#3c4170", "#655d86", "#a77f8a", "#e3946a", "#f3c79a"],
 };
 
@@ -102,7 +105,7 @@ uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
 uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect; uniform float uProtectSoft;
 uniform vec4 uCore; uniform float uCoreEvo, uCoreShade, uShadeLightOnly;
-uniform float uDawn, uNightDetail, uStars, uPal2N; uniform vec2 uSun; uniform vec3 uNightTop, uNightLow, uGlowCol, uPal2[8];
+uniform float uDawn, uNightDetail, uStars, uPal2N, uDawnMono, uDawnExpo, uDawnBand; uniform vec2 uSun; uniform vec3 uNightTop, uNightLow, uGlowCol, uPal2[16];
 uniform float uDiveL, uDiveFill, uMist, uMistProtect, uBlur, uDissolve; uniform vec2 uDiveT; uniform vec4 uDivePlanes; uniform vec3 uMistCol;
 float gFill;   // set per plane: how much of the layer ellipse to replace with sky from its sides
 
@@ -127,7 +130,7 @@ vec3 nearest(vec3 c){
 }
 vec3 nearestNight(vec3 c){
   vec3 best = uPal2[0]; float bd = 1e9;
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 16; i++) {
     if (float(i) >= uPal2N) break;
     vec3 d = (c - uPal2[i]) * vec3(.50, .70, .40);
     float e = dot(d, d);
@@ -313,8 +316,16 @@ void main(){
   // dawn: cells behind the light front show the day frame, the rest the night (switching in Bayer order)
   if (uDawn < 1.) {
     float dist = length((sc - uSun) * vec2(uRes.x / uRes.y, 1.));
-    float R = mix(-.25, 1.95, uDawn);
-    float rv = 1. - smoothstep(R - .45, R, dist);
+    float R = mix(-.25, 1.5 + uDawnBand, uDawn);   // ends past the farthest corner, whatever the band
+    float rv = 1. - smoothstep(R - uDawnBand, R, dist);
+    if (bayer(cc) >= rv && uDawnMono > .5) {
+      // loader: black, then the greyscale image surfaces brightest-first, then colour arrives with the front
+      float l = dot(src, vec3(.299, .587, .114));
+      float ex = uDawnExpo;
+      float g = l * smoothstep(1. - ex, 1. - ex + .4, l) * ex;
+      gl_FragColor = vec4(nearestNight(vec3(g) + (b - .5) * uAmount * min(1., ex * 3.)), 1.);
+      return;
+    }
     if (bayer(cc) >= rv) {
       float l = dot(src, vec3(.299, .587, .114));
       vec3 n = mix(uNightTop, uNightLow, smoothstep(0., .95, sc.y));
@@ -421,7 +432,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -488,16 +499,19 @@ export function createDither(canvas, initial = {}) {
     for (let i = 0; i < 16; i++) flat.set(hex(pal[Math.min(i, pal.length - 1)] || "#000000"), i * 3);
     gl.uniform3fv(U.uPal, flat);
     gl.uniform1f(U.uDawn, P.dawn);
+    gl.uniform1f(U.uDawnMono, P.dawnMono ? 1 : 0);
+    gl.uniform1f(U.uDawnExpo, P.dawnExposure);
+    gl.uniform1f(U.uDawnBand, P.dawnBand);
     gl.uniform2f(U.uSun, P.sunX, P.sunY);
     gl.uniform3fv(U.uNightTop, hex(P.nightTop));
     gl.uniform3fv(U.uNightLow, hex(P.nightLow));
     gl.uniform3fv(U.uGlowCol, hex(P.glowColor));
     gl.uniform1f(U.uNightDetail, P.nightDetail);
     gl.uniform1f(U.uStars, P.stars);
-    const np = (P.nightPalette || []).slice(0, 8);
+    const np = (P.nightPalette || []).slice(0, 16);
     gl.uniform1f(U.uPal2N, Math.max(1, np.length));
-    const flat2 = new Float32Array(24);
-    for (let i = 0; i < 8; i++) flat2.set(hex(np[Math.min(i, np.length - 1)] || "#000000"), i * 3);
+    const flat2 = new Float32Array(48);
+    for (let i = 0; i < 16; i++) flat2.set(hex(np[Math.min(i, np.length - 1)] || "#000000"), i * 3);
     gl.uniform3fv(U.uPal2, flat2);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
