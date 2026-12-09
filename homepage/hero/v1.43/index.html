@@ -453,6 +453,8 @@ const DIVE = {
   amountGain: 0.08,        // the dither gets a little stronger as we go in
   blur: 0.0035,            // image-space softening of brush strokes at full depth
   lighten: 0.3,            // how far the frame leans toward --light before the dissolve
+  proofWash: 0.55,         // v1.43h (Michał): the frame lightens sooner, as the proof strip comes in, for its contrast
+  proofWashAt: [0.1, 0.3], // scroll progress: the wash builds up just ahead of the strip (in: 0.18–0.38)
   dissolveFrom: 0.7, dissolveTo: 0.98,
 };
 
@@ -742,7 +744,7 @@ function frame(now) {
     sunX: sunPos[0], sunY: sunPos[1],
     amount: LOOK.amount + DIVE.amountGain * e,
     blur: DIVE.blur * smooth(0, 0.6, e),
-    washAll: DIVE.lighten * smooth(0.45, DIVE.dissolveTo, p),
+    washAll: Math.max(DIVE.proofWash * smooth(DIVE.proofWashAt[0], DIVE.proofWashAt[1], p), DIVE.lighten * smooth(0.45, DIVE.dissolveTo, p)),
     dissolve: smooth(DIVE.dissolveFrom, DIVE.dissolveTo, p),
     bottomStrength: LOOK.bottomStrength * (1 - smooth(0, 0.3, p)),
     layerOffsetX: ptr.x * CURSOR.x * k.cursor * m + Math.cos(t * 0.33) * BOB.x * m,

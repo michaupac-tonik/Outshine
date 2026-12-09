@@ -93,3 +93,11 @@ Michał: body text at 14px (one size fewer in the hero), and better styling for 
   - No eyebrow label (an earlier decision).
 - **Order with the scroll:** rule, the three facts, rule, quote, all with the one 16px slide.
 - Measured at 1280, 1440 and 1920: the strip starts on the H1's column line (127 / 142 / 189), the captions take 2 lines, and the quote takes 2–3 lines.
+
+## v1.43h · The frame lightens sooner behind the proof strip
+
+Michał: the scroll should lighten the background a little sooner, so the proof strip has enough contrast.
+
+- **Before:** the frame started leaning toward `--light` at progress 0.45 (up to 30%), after the strip was already in.
+- **Now:** it washes up to 55% between progress 0.10 and 0.30, just ahead of the strip (0.18–0.38). The wash holds until the dissolve (`DIVE.proofWash`, `DIVE.proofWashAt`).
+- **Contrast (1440):** behind the strip, the darkest 10% of the frame against the ink text went from about 7.1:1 to about 9.4:1. The median rose from 10.6:1 to 11.3:1. These come from a canvas readback in a background tab, so read them as a comparison, not exact values.
