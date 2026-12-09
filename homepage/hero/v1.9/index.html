@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outshine Hero v1.9 · Dawn reveal</title>
+<style>
+  @font-face { font-family: "Hanken"; src: url(../v1/fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  :root { --light: #f4f1ee; }                 /* = topColor: the colour the hero dissolves into */
+  html, body { background: var(--light); }
+
+  /* The hero is a tall scroll track; the stage stays pinned while the camera moves into the image. */
+  .hero { position: relative; height: 320vh; }
+  .stage { position: sticky; top: 0; height: 100vh; min-height: 640px; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* placeholder for the next (light) section */
+  .after { height: 100vh; background: var(--light); display: grid; place-items: center; }
+  .after span { font: 500 12px/1 "Hanken", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #a09a92; }
+
+  /* review controls: not part of the design */
+  .review {
+    position: fixed; z-index: 10; right: 16px; bottom: 16px; width: 248px;
+    display: grid; gap: 8px; padding: 12px; border-radius: 6px;
+    background: rgba(12,12,14,.84); color: #e9e6e0;
+    font: 500 12px/1 "Hanken", system-ui, sans-serif;
+  }
+  .review label { display: grid; grid-template-columns: 56px 1fr 30px; align-items: center; gap: 8px; color: #8d8a85; }
+  .review output { color: #e9e6e0; text-align: right; font-variant-numeric: tabular-nums; }
+  .review input[type=range] { width: 100%; accent-color: #f2b35b; }
+  .review button { font: inherit; color: inherit; background: transparent; border: 1px solid #2f3037; border-radius: 4px; padding: 6px 9px; cursor: pointer; }
+</style>
+</head>
+<body>
+<section class="hero" id="hero" aria-label="Hero">
+  <div class="stage"><canvas id="bg" aria-hidden="true"></canvas></div>
+</section>
+<section class="after" aria-label="Next section placeholder"><span>Next section (light)</span></section>
+
+<div class="review" aria-label="Review controls">
+  <label>Cursor <input type="range" id="kCursor" min="0" max="2" step="0.05" value="1"><output></output></label>
+  <label>Air <input type="range" id="kAir" min="0" max="4" step="0.05" value="2.2"><output></output></label>
+  <label>Evolve <input type="range" id="kEvolve" min="0" max="5" step="0.05" value="3"><output></output></label>
+  <label>Gust <input type="range" id="kGust" min="0" max="3" step="0.05" value="2"><output></output></label>
+  <label>Dawn <input type="range" id="kDawn" min="0" max="1" step="0.005" value="0"><output></output></label>
+  <div style="display:flex;gap:6px"><button id="replay">Replay dawn</button><button id="pause">Pause motion</button></div>
+</div>
+
+<script type="module">
+import { createDither, DEFAULTS } from "../../lib/dither/dither.js";
+
+// Michał's settings for cover C · Painterly, second pass (2026-12-09): new framing, light top wash, small bottom fade
+const LOOK = {
+  mode: "palette", pixel: 2, matrix: 8, levels: 4, spread: 1, amount: 0.18, autoPalette: 12,
+  brightness: 0, contrast: 1.04, saturation: 1.1, gamma: 1, mix: 1,
+  focusX: 0.36, focusY: 0.5, zoom: 1,
+  topColor: "#f4f1ee", topSize: 1, topStrength: 0.15,
+  bottomColor: "#120806", bottomSize: 0.82, bottomStrength: 0.15,
+};
+
+// Motion set-up for cover C (image UV), as in v1.5
+const MOTION = {
+  overscan: 0.04,
+  layerX: 0.648, layerY: 0.37, layerRX: 0.24, layerRY: 0.30, layerFeather: 0.72,
+  flowScaleX: 1.6, flowScaleY: 5, skyLine: 0.88,
+  evolveScale: 7, horizonY0: 0.6, horizonY1: 0.86,
+  protectX: 0.664, protectY: 0.268, protectRX: 0.055, protectRY: 0.128, protectSoft: 0.12,   // figures + feet
+  coreX: 0.665, coreY: 0.48, coreRX: 0.19, coreRY: 0.13, coreShadeLightOnly: true,                                   // the main cloud's body
+  driftAngle: 0, driftTop: 1.2, driftHorizon: 1.0,
+};
+
+// Strengths at 1× on the review sliders (defaults: Air 2.2, Evolve 3, Michał 2026-12-09)
+const CURSOR = { x: 0.010, y: 0.007, parallaxX: 0.004, parallaxY: 0.003 };
+const BOB = { x: 0.002, y: 0.003 };
+const AIR = { amp: 0.009, speed: 0.03, drift: 0.018, cycle: 7,
+              evolveHorizon: 0.006, evolveCloud: 0.005, evolveSpeed: 0.05, coreEvolve: 0.012, coreShade: 0.07 };
+const GUST = 0.9;                              // scrolling stirs the air for a moment
+
+// Scroll = a straight flight toward one point under the figures' feet. That point stays put on screen
+// (the vanishing point) and every plane expands around it at its own rate: sky slowest, then the horizon,
+// the ground in perspective (faster toward the bottom), the main cloud with the figures fastest,
+// and two mist planes that fly past the lens. The dither stays the structure all the way:
+// cells grow as we get closer, brush strokes are softened before the dither, and the hand-off to the
+// light section is an ordered-dither dissolve (cells switch to --light in Bayer order).
+// Dawn reveal on load: night with little detail → the final frame. The light starts at the horizon on the left
+// (where the image is warmest) and a front spreads from there; behind it cells switch to the day frame in Bayer order.
+// Cells start coarse and refine as the light comes, so the picture sharpens with the sunrise.
+const DAWN = {
+  duration: 5.6,           // seconds of the sunrise itself
+  hold: 0.6,               // the night holds for a moment first
+  coarse: 4,               // cell size × this at night (2px → 8px)
+  sun: [0.16, 0.9],        // screen space
+};
+
+const DIVE = {
+  target: [0.665, 0.50],   // image UV
+  zoom: 9,                 // camera zoom at the end of the flight (the cloud plane)
+  flyTo: 0.86,             // progress where the flight ends
+  planes: { diveSky: 0.28, diveHorizon: 0.4, diveGround: 1.25, diveCloud: 1 },
+  cellGrow: 0.33,          // cell size × zoom^cellGrow  (2px → ~4px)
+  amountGain: 0.08,        // the dither gets a little stronger as we go in
+  blur: 0.0035,            // image-space softening of brush strokes at full depth
+  lighten: 0.3,            // how far the frame leans toward --light before the dissolve
+  dissolveFrom: 0.7, dissolveTo: 0.98,
+};
+
+const canvas = document.getElementById("bg");
+const d = createDither(canvas, { ...DEFAULTS, ...LOOK, ...MOTION });
+await d.setImage("../v1.1/img/cover-c.jpg");
+window.hero = d;   // for review in the console
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const k = {};
+for (const [id, key] of [["kCursor", "cursor"], ["kAir", "air"], ["kEvolve", "evolve"], ["kGust", "gust"]]) {
+  const r = document.getElementById(id), o = r.nextElementSibling;
+  const upd = () => { k[key] = +r.value; o.textContent = (+r.value).toFixed(2); };
+  r.addEventListener("input", upd); upd();
+}
+
+// pointer, eased
+const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener("pointermove", (e) => {
+  ptr.tx = (e.clientX / innerWidth) * 2 - 1;
+  ptr.ty = (e.clientY / innerHeight) * 2 - 1;
+});
+document.documentElement.addEventListener("pointerleave", () => { ptr.tx = 0; ptr.ty = 0; });
+
+// scroll progress through the pinned track (0 = top, 1 = fully dissolved)
+const hero = document.getElementById("hero");
+const progress = () => {
+  const track = hero.offsetHeight - innerHeight;
+  return Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / track));
+};
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// dawn state: plays once on load; the Dawn slider scrubs it, Replay plays it again
+let dawnT = reduce ? 1e9 : -DAWN.hold, scrub = null;
+const dawnIn = document.getElementById("kDawn");
+dawnIn.addEventListener("input", () => { scrub = +dawnIn.value; dawnIn.nextElementSibling.textContent = scrub.toFixed(2); });
+document.getElementById("replay").addEventListener("click", () => { scrub = null; dawnT = -DAWN.hold; });
+
+let animate = !reduce, flowTime = 0, driftPhase = 0, evolveTime = 0, t = 0, gust = 0;
+let last = performance.now(), lastY = scrollY;
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const tick = animate ? dt : 0;
+  t += tick;
+
+  const ease = 1 - Math.pow(0.0015, dt);
+  ptr.x += (ptr.tx - ptr.x) * ease;
+  ptr.y += (ptr.ty - ptr.y) * ease;
+
+  const dy = scrollY - lastY; lastY = scrollY;
+  gust += Math.min(4, Math.abs(dy) / 40) * k.gust;
+  gust *= Math.pow(0.04, dt);
+  flowTime += tick * AIR.speed * (1 + gust * GUST);
+  driftPhase += tick / AIR.cycle * (1 + gust * GUST);
+  evolveTime += tick * AIR.evolveSpeed;
+
+  // the flight (reduced motion: no flight, only the dissolve)
+  const p = progress();
+  const e = reduce ? 0 : smooth(0, DIVE.flyTo, p);
+  const L = Math.log(DIVE.zoom) * e;
+
+  // dawn: scrolling during the sunrise speeds it up, so the flight never starts at night
+  dawnT += dt * (p > 0.01 ? 4 : 1);
+  const dawn = scrub ?? smooth(0, 1, dawnT / DAWN.duration);
+  if (scrub === null) { dawnIn.value = dawn; dawnIn.nextElementSibling.textContent = dawn.toFixed(2); }
+  const m = animate ? 1 : 0;
+
+  d.set({
+    diveLog: L, diveTX: DIVE.target[0], diveTY: DIVE.target[1], ...DIVE.planes,
+    mist: reduce ? 0 : 1, mistProtect: true,   // the figures are never touched by the wind-driven mist
+    pixel: LOOK.pixel * Math.exp(L * DIVE.cellGrow) * Math.pow(DAWN.coarse, 1 - dawn),
+    dawn, sunX: DAWN.sun[0], sunY: DAWN.sun[1],
+    amount: LOOK.amount + DIVE.amountGain * e,
+    blur: DIVE.blur * smooth(0, 0.6, e),
+    washAll: DIVE.lighten * smooth(0.45, DIVE.dissolveTo, p),
+    dissolve: smooth(DIVE.dissolveFrom, DIVE.dissolveTo, p),
+    bottomStrength: LOOK.bottomStrength * (1 - smooth(0, 0.3, p)),
+    layerOffsetX: ptr.x * CURSOR.x * k.cursor * m + Math.cos(t * 0.33) * BOB.x * m,
+    layerOffsetY: ptr.y * CURSOR.y * k.cursor * m + Math.sin(t * 0.5) * BOB.y * m,
+    parallaxX: -ptr.x * CURSOR.parallaxX * k.cursor * m,
+    parallaxY: -ptr.y * CURSOR.parallaxY * k.cursor * m,
+    flowAmp: AIR.amp * k.air * m, flowTime,
+    driftAmount: AIR.drift * k.air * m, driftPhase,
+    evolveTime,
+    horizonEvolve: AIR.evolveHorizon * k.evolve * m,
+    layerEvolve: AIR.evolveCloud * k.evolve * m,
+    coreEvolve: AIR.coreEvolve * k.evolve * m,
+    coreShade: AIR.coreShade * k.evolve * m,
+  });
+  requestAnimationFrame(frame);
+}
+
+const btn = document.getElementById("pause");
+btn.textContent = animate ? "Pause motion" : "Play motion";
+btn.addEventListener("click", () => { animate = !animate; btn.textContent = animate ? "Pause motion" : "Play motion"; });
+
+requestAnimationFrame(frame);
+new ResizeObserver(() => d.render()).observe(canvas);
+</script>
+</body>
+</html>
