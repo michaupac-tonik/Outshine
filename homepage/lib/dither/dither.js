@@ -83,6 +83,8 @@ export const DEFAULTS = {
   stars: 1,                          // 0..1
   dawnBuild: false,                  // true: the scene is built dot by dot — cells light up in Bayer order, near the sun and in bright areas first,
                                      // in the final palette, warm and dim at first light (the dark cells are nightTop)
+  dawnLayers: 0,                     // dawnBuild: 0 = the light spreads in a circle from the sun; N > 0 = in N horizontal bands
+                                     // from the horizon line (sunY) up the sky, the ground right after the horizon
   dawnMono: false,                   // true: loader style — black → greyscale (brightest first) → colour, instead of the blue night
   dawnExposure: 1,                   // mono style: 0 = black, 1 = full greyscale image (drive it before `dawn`)
   dawnBand: 0.45,                    // width of the soft edge of the light front
@@ -107,6 +109,7 @@ uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
 uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect; uniform float uProtectSoft;
 uniform vec4 uCore; uniform float uCoreEvo, uCoreShade, uShadeLightOnly;
+uniform float uDawnLayers;
 uniform float uDawn, uNightDetail, uStars, uPal2N, uDawnBuild, uDawnMono, uDawnExpo, uDawnBand; uniform vec2 uSun; uniform vec3 uNightTop, uNightLow, uGlowCol, uPal2[16];
 uniform float uDiveL, uDiveFill, uMist, uMistProtect, uBlur, uDissolve; uniform vec2 uDiveT; uniform vec4 uDivePlanes; uniform vec3 uMistCol;
 float gFill;   // set per plane: how much of the layer ellipse to replace with sky from its sides
@@ -318,6 +321,12 @@ void main(){
   // dawn, built by the dither: each cell lights up once local progress passes its Bayer threshold
   if (uDawn < 1. && uDawnBuild > .5) {
     float dist = length((sc - uSun) * vec2(uRes.x / uRes.y, 1.));
+    if (uDawnLayers > .5) {
+      // layered: bands fill one after another, each with a slight sweep from the sun's side
+      float dv = sc.y < uSun.y ? (uSun.y - sc.y) / uSun.y : (sc.y - uSun.y) / max(.05, 1. - uSun.y) * .35;
+      float band = floor(dv * uDawnLayers) / uDawnLayers;
+      dist = band * 1.35 + abs(sc.x - uSun.x) * .3;
+    }
     float l = dot(src, vec3(.299, .587, .114));
     float lp = clamp((uDawn * (2.05 + uDawnBand) - .4 - dist) / uDawnBand + (l - .55) * .8, 0., 1.);
     if (bayer(cc) >= lp) { gl_FragColor = vec4(uNightTop, 1.); return; }
@@ -443,7 +452,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnLayers", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -512,6 +521,7 @@ export function createDither(canvas, initial = {}) {
     gl.uniform1f(U.uDawn, P.dawn);
     gl.uniform1f(U.uDawnMono, P.dawnMono ? 1 : 0);
     gl.uniform1f(U.uDawnBuild, P.dawnBuild ? 1 : 0);
+    gl.uniform1f(U.uDawnLayers, P.dawnLayers || 0);
     gl.uniform1f(U.uDawnExpo, P.dawnExposure);
     gl.uniform1f(U.uDawnBand, P.dawnBand);
     gl.uniform2f(U.uSun, P.sunX, P.sunY);
