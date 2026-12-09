@@ -62,6 +62,17 @@ export const DEFAULTS = {
   coreX: 0.5, coreY: 0.5, coreRX: 0, coreRY: 0,   // ellipse (0 = off)
   coreEvolve: 0,                     // warp strength (UV), at half the evolveScale
   coreShade: 0,                      // light/shadow drifting across the puffs (0..0.2)
+  coreShadeLightOnly: false,         // true: light only, no shadow (safer with strong Evolve)
+  // ---- dive: the camera flies straight toward an image point; planes at different depths expand at different rates
+  diveLog: 0,                        // ln(camera zoom); 0 = off (renders exactly as without the dive)
+  diveTX: 0.5, diveTY: 0.5,          // image UV the camera flies toward (it stays put on screen: the vanishing point)
+  diveSky: 0.28, diveHorizon: 0.4,   // depth factors: how fast each plane expands relative to the camera
+  diveGround: 1.2, diveCloud: 1,     // ground: at the bottom edge (horizon → bottom ramps from diveHorizon); cloud: the moving layer
+  diveFill: 1,                       // fill the sky behind the moving layer from its sides (so the cloud leaves no ghost)
+  mist: 0,                           // 0..1: mist wisps flying past the camera during the dive
+  mistColor: "#efe6d8",
+  blur: 0,                           // image-space blur radius (UV), to keep magnified brush strokes from taking over the dither
+  dissolve: 0,                       // 0..1: ordered-dither dissolve into topColor (cells switch in Bayer order)
 };
 
 const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
@@ -81,7 +92,9 @@ uniform vec4 uLayer; uniform float uLayerFeather; uniform vec2 uLayerOffset;
 uniform float uFlowAmp, uFlowTime, uSkyLine; uniform vec2 uFlowScale;
 uniform float uDrift, uDriftPhase, uDriftAngle; uniform vec2 uDriftSpeed;
 uniform float uEvoTime, uEvoScale, uHorizonEvo, uLayerEvo; uniform vec2 uHorizonBand; uniform vec4 uProtect; uniform float uProtectSoft;
-uniform vec4 uCore; uniform float uCoreEvo, uCoreShade;
+uniform vec4 uCore; uniform float uCoreEvo, uCoreShade, uShadeLightOnly;
+uniform float uDiveL, uDiveFill, uMist, uBlur, uDissolve; uniform vec2 uDiveT; uniform vec4 uDivePlanes; uniform vec3 uMistCol;
+float gFill;   // set per plane: how much of the layer ellipse to replace with sky from its sides
 
 float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -124,17 +137,36 @@ float vnoise(vec2 p){
 }
 float fbm(vec2 p){ return vnoise(p) * .55 + vnoise(p * 2.03 + 7.1) * .3 + vnoise(p * 4.1 + 3.3) * .15; }
 
+// sky from the left and right of the layer ellipse at the same height: a clean plate behind the moving cloud
+vec3 sideFill(vec2 t){
+  float yy = (t.y - uLayer.y) / uLayer.w;
+  float dx = uLayer.z * sqrt(max(0., 1. - yy * yy)) + .012;
+  vec3 l = texture2D(uImg, vec2(uLayer.x - dx, t.y)).rgb;
+  vec3 r = texture2D(uImg, vec2(uLayer.x + dx, t.y)).rgb;
+  return mix(l, r, smoothstep(uLayer.x - dx, uLayer.x + dx, t.x));
+}
+vec3 tex(vec2 t){
+  vec3 c = texture2D(uImg, t).rgb;
+  if (uBlur > 0.) {
+    c = (c * 2. + texture2D(uImg, t + vec2(uBlur, 0.)).rgb + texture2D(uImg, t - vec2(uBlur, 0.)).rgb
+                + texture2D(uImg, t + vec2(0., uBlur * 1.6)).rgb + texture2D(uImg, t - vec2(0., uBlur * 1.6)).rgb) / 6.;
+  }
+  if (gFill > 0. && uLayer.z > 0.) {
+    float w = (1. - smoothstep(uLayerFeather, 1., length((t - uLayer.xy) / uLayer.zw))) * gFill;
+    if (w > 0.) c = mix(c, sideFill(t), w);
+  }
+  return c;
+}
+
 // Image colour for a screen point: parallax, the moving layer, billowing air and continuous drift.
 // Drift is a flow map: two taps travel along the wind on offset phases and cross-fade,
 // so the sky moves forever without the image running away or showing a seam.
-vec3 sampleImg(vec2 s){
-  vec2 t = coverUV(s) + uParallax;
-  float m = 0.;
-  if (uLayer.z > 0.) {
-    float d = length((t - uLayer.xy) / uLayer.zw);
-    m = 1. - smoothstep(uLayerFeather, 1., d);
-    t -= uLayerOffset * m;
-  }
+float layerMask(vec2 t){
+  if (uLayer.z <= 0.) return 0.;
+  return 1. - smoothstep(uLayerFeather, 1., length((t - uLayer.xy) / uLayer.zw));
+}
+// t: image UV with the layer offset already applied; m: layer mask
+vec3 shadeAt(vec2 t, float m){
   // evolution: two noise fields scrolling against each other, so shapes morph instead of travelling
   float evo = 0.;
   if (uHorizonEvo > 0.) {
@@ -158,7 +190,9 @@ vec3 sampleImg(vec2 s){
                     fbm(q + vec2(-T * .4, T * .8) + 6.1) - fbm(q * .8 + vec2(T * .6, -T * .5) + 9.3));
       t += n * uCoreEvo * cm;
       float l = fbm(t * uEvoScale * .6 + vec2(T * .9, T * .35)) - .5;
-      shade = 1. + l * 2. * uCoreShade * cm;
+      float sh = l * 2. * uCoreShade * cm;
+      // light only: darkening the cloud's mid-tones can make the palette dither reach for the figures' dark colours
+      shade = 1. + (uShadeLightOnly > .5 ? clamp(sh, 0., .14) : sh);
     }
   }
   if (evo > 0.) {
@@ -180,11 +214,51 @@ vec3 sampleImg(vec2 s){
     float wob = (fbm(t * vec2(1.7, 4.) + uFlowTime * .5) - .5) * .9;  // the wind is not a straight line
     vec2 dir = vec2(cos(uDriftAngle + wob * .5), sin(uDriftAngle + wob * .5) * .35) * speed * uDrift * sky;
     float f1 = fract(uDriftPhase), f2 = fract(uDriftPhase + .5);
-    vec3 c1 = texture2D(uImg, t - dir * f1).rgb;
-    vec3 c2 = texture2D(uImg, t - dir * f2).rgb;
+    vec3 c1 = tex(t - dir * f1);
+    vec3 c2 = tex(t - dir * f2);
     return mix(c1, c2, abs(1. - 2. * f1)) * shade;
   }
-  return texture2D(uImg, t).rgb * shade;
+  return tex(t) * shade;
+}
+
+vec2 diveUV(vec2 t, float f){ return uDiveT + (t - uDiveT) * exp(-uDiveL * f); }
+float planeF(float y){
+  if (y < uSkyLine) return mix(uDivePlanes.x, uDivePlanes.y, smoothstep(0., uSkyLine, y));
+  return mix(uDivePlanes.y, uDivePlanes.z, clamp((y - uSkyLine) / (1. - uSkyLine), 0., 1.));
+}
+
+vec3 sampleImg(vec2 s){
+  vec2 t0 = coverUV(s) + uParallax;
+  gFill = 0.;
+  if (uDiveL <= 0.) {
+    float m = layerMask(t0);
+    return shadeAt(t0 - uLayerOffset * m, m);
+  }
+  // background planes: sky / horizon / ground, each expanding at its own rate (two passes to settle the depth)
+  vec2 tb = diveUV(t0, planeF(t0.y));
+  tb = diveUV(t0, planeF(tb.y));
+  gFill = uDiveFill * smoothstep(0., .3, uDiveL);
+  vec3 c = shadeAt(tb, 0.);
+  gFill = 0.;
+  // the main cloud and the figures: the nearest plane
+  vec2 tf = diveUV(t0, uDivePlanes.w);
+  float mf = layerMask(tf);
+  if (mf > .001) c = mix(c, shadeAt(tf - uLayerOffset * mf, mf), mf);
+  // mist wisps passing the camera: two planes, each shows up for a stretch of the dive and grows past the lens
+  if (uMist > 0.) {
+    vec2 a = (t0 - uDiveT) * vec2(uImgSize.x / uImgSize.y, 1.);
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      float f = 1.7 + fi * .9;
+      float L0 = .35 + fi * .55;                                  // where in the dive this plane passes
+      float w = smoothstep(L0, L0 + .45, uDiveL) * (1. - smoothstep(L0 + .6, L0 + 1.1, uDiveL));
+      if (w <= 0.) continue;
+      vec2 q = a * exp(-uDiveL * f) * (9. + fi * 4.) + vec2(fi * 17.3 + uFlowTime * .8, fi * 5.1);
+      float dens = smoothstep(.48, .78, fbm(q) * .7 + fbm(q * 2.3 + 3.7) * .3);
+      c = mix(c, uMistCol, dens * w * uMist);
+    }
+  }
+  return c;
 }
 
 vec3 adjust(vec3 c){
@@ -213,6 +287,7 @@ void main(){
   float b = (bayer(cc) - .5) * uSpread + .5;
 
   vec3 d;
+  if (uDissolve > 0. && bayer(cc) < uDissolve) { gl_FragColor = vec4(uTopCol, 1.); return; }
   if (uMode < .5) {                       // rgb levels
     float L = uLevels - 1.;
     d = floor(src * L + b) / L;
@@ -300,7 +375,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uWashAll"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -340,7 +415,16 @@ export function createDither(canvas, initial = {}) {
     gl.uniform4f(U.uCore, P.coreX, P.coreY, P.coreRX, P.coreRY || P.coreRX);
     gl.uniform1f(U.uCoreEvo, P.coreEvolve);
     gl.uniform1f(U.uCoreShade, P.coreShade);
+    gl.uniform1f(U.uShadeLightOnly, P.coreShadeLightOnly ? 1 : 0);
     gl.uniform1f(U.uWashAll, P.washAll);
+    gl.uniform1f(U.uDiveL, P.diveLog);
+    gl.uniform1f(U.uDiveFill, P.diveFill);
+    gl.uniform2f(U.uDiveT, P.diveTX, P.diveTY);
+    gl.uniform4f(U.uDivePlanes, P.diveSky, P.diveHorizon, P.diveGround, P.diveCloud);
+    gl.uniform1f(U.uMist, P.mist);
+    gl.uniform3fv(U.uMistCol, hex(P.mistColor));
+    gl.uniform1f(U.uBlur, P.blur);
+    gl.uniform1f(U.uDissolve, P.dissolve);
     gl.uniform1f(U.uBright, P.brightness);
     gl.uniform1f(U.uContrast, P.contrast);
     gl.uniform1f(U.uSat, P.saturation);
