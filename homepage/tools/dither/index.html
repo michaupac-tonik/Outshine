@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outshine Dither Tool</title>
+<style>
+  @font-face { font-family: "Hanken"; src: url(../../hero/v1/fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; }
+  :root { --bg: #0f1013; --panel: #16171b; --line: #2a2c33; --fg: #e9e6e0; --dim: #8d8a85; --acc: #f2b35b; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.4 "Hanken", system-ui, sans-serif; }
+  body { display: grid; grid-template-columns: 320px 1fr; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 18px 18px 40px; }
+  h1 { font-size: 14px; font-weight: 700; letter-spacing: .02em; margin-bottom: 2px; }
+  .sub { color: var(--dim); font-size: 12px; margin-bottom: 18px; }
+  fieldset { border: 0; border-top: 1px solid var(--line); padding: 14px 0 6px; }
+  legend { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); padding-right: 8px; }
+  .row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; margin: 8px 0; }
+  .row label { color: var(--dim); }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg); }
+  input[type=range] { width: 100%; accent-color: var(--acc); }
+  select, button, input[type=number] { background: #0f1013; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font: inherit; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button.primary { background: var(--acc); color: #111; border-color: var(--acc); font-weight: 600; }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg button.on { border-color: var(--acc); color: var(--acc); }
+  .pal { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .pal input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+  .imgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .imgs img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 3px; border: 1px solid var(--line); cursor: pointer; }
+  .imgs img.on { border-color: var(--acc); }
+  .drop { border: 1px dashed var(--line); border-radius: 4px; padding: 10px; color: var(--dim); text-align: center; cursor: pointer; margin-top: 8px; }
+  .actions { display: grid; gap: 8px; }
+  .colorrow { display: grid; grid-template-columns: 92px 30px 1fr; gap: 8px; align-items: center; margin: 8px 0; }
+  .colorrow label { color: var(--dim); }
+  main { position: relative; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .hud { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+  .hud button { background: rgba(15,16,19,.85); }
+  textarea { width: 100%; height: 120px; background: #0f1013; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; font: 11px/1.4 ui-monospace, Menlo, monospace; padding: 8px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Outshine · Dither</h1>
+  <p class="sub">Same shader as the hero. Tune here, copy the settings, or export a PNG.</p>
+
+  <fieldset>
+    <legend>Image</legend>
+    <div class="imgs" id="imgs"></div>
+    <div class="drop" id="drop">Drop an image or click to choose<input type="file" id="file" accept="image/*" hidden></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Presets</legend>
+    <div class="seg" id="presets"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Dither</legend>
+    <div class="row"><label>Mode</label><div class="seg" id="mode"><button data-v="palette">Palette</button><button data-v="map">Map</button><button data-v="rgb">RGB</button></div><span></span></div>
+    <div class="row"><label>Matrix</label><div class="seg" id="matrix"><button data-v="2">2×2</button><button data-v="4">4×4</button><button data-v="8">8×8</button></div><span></span></div>
+    <div id="controls"></div>
+    <div id="palWrap" style="margin-top:6px">
+      <div class="row" style="grid-template-columns:92px 1fr"><label>Palette</label><div class="pal" id="pal"></div></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Fades</legend>
+    <div class="colorrow"><label>Top wash</label><input type="color" id="topColor"><span></span></div>
+    <div id="fadeControls"></div>
+    <div class="colorrow"><label>Bottom fade</label><input type="color" id="bottomColor"><span></span></div>
+    <div id="fadeControls2"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Framing</legend>
+    <div id="frameControls"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Output</legend>
+    <div class="actions">
+      <div class="row" style="grid-template-columns:92px 1fr 1fr"><label>Size</label><input type="number" id="ew" value="2880"><input type="number" id="eh" value="1620"></div>
+      <button class="primary" id="export">Export PNG</button>
+      <button id="copy">Copy settings (JSON)</button>
+      <textarea id="json" spellcheck="false"></textarea>
+    </div>
+  </fieldset>
+</aside>
+
+<main>
+  <canvas id="c"></canvas>
+  <div class="hud"><button id="ab">Hold to see original</button></div>
+</main>
+
+<script type="module">
+import { createDither, DEFAULTS } from "../../lib/dither/dither.js";
+
+const IMAGES = (window.DITHER_IMAGES || [
+  "../../hero/v1.1/img/cover-a.jpg",
+  "../../hero/v1.1/img/cover-b.jpg",
+  "../../hero/v1.1/img/cover-c.jpg",
+]);
+
+const PRESETS = {
+  "Painterly (auto palette)": { mode: "palette", autoPalette: 12, amount: 0.18, matrix: 8, pixel: 2, spread: 1, contrast: 1.04, saturation: 1.1, mix: 1,
+    topSize: 0, topStrength: 0, bottomColor: "#120806", bottomSize: 0.3, bottomStrength: 0.85 },
+  "Coarse": { mode: "palette", autoPalette: 8, amount: 0.24, matrix: 4, pixel: 3, spread: 1, contrast: 1.06, saturation: 1.15, mix: 1,
+    topSize: 0, topStrength: 0, bottomColor: "#120806", bottomSize: 0.3, bottomStrength: 0.85 },
+  "Pastel palette (Figma)": { mode: "palette", autoPalette: 0, amount: 0.22, matrix: 4, pixel: 2, spread: 1, contrast: 1.1, brightness: 0.04, mix: 1,
+    palette: ["#3b2a78", "#6e8cf5", "#5fc4cc", "#c59bf2", "#f5b8e8", "#f6eefc"], topSize: 0, topStrength: 0, bottomSize: 0, bottomStrength: 0 },
+  "Gradient map": { mode: "map", matrix: 8, pixel: 2, spread: 1, contrast: 1.15, mix: 1,
+    palette: ["#0d0a14", "#2d2a5e", "#6e7fc0", "#e3b98a", "#f6eee2"], topSize: 0, topStrength: 0, bottomSize: 0.3, bottomStrength: 0.8, bottomColor: "#0d0a14" },
+  "RGB levels": { mode: "rgb", matrix: 8, pixel: 2, levels: 4, spread: 1, mix: 1, topSize: 0, topStrength: 0, bottomSize: 0.3, bottomStrength: 0.85, bottomColor: "#120806" },
+};
+
+const SLIDERS = [
+  ["controls", "pixel", "Cell (px)", 1, 8, 1],
+  ["controls", "levels", "Levels", 2, 8, 1],
+  ["controls", "autoPalette", "Auto colours", 0, 16, 1],
+  ["controls", "amount", "Amount", 0, 0.6, 0.01],
+  ["controls", "spread", "Spread", 0, 1, 0.01],
+  ["controls", "brightness", "Brightness", -0.5, 0.5, 0.01],
+  ["controls", "contrast", "Contrast", 0.3, 2, 0.01],
+  ["controls", "saturation", "Saturation", 0, 2, 0.01],
+  ["controls", "gamma", "Gamma", 0.4, 2.5, 0.01],
+  ["controls", "mix", "Mix", 0, 1, 0.01],
+  ["fadeControls", "topSize", "Top size", 0, 1, 0.01],
+  ["fadeControls", "topStrength", "Top amount", 0, 1, 0.01],
+  ["fadeControls2", "bottomSize", "Bottom size", 0, 1, 0.01],
+  ["fadeControls2", "bottomStrength", "Bottom amt", 0, 1, 0.01],
+  ["frameControls", "focusX", "Focus X", 0, 1, 0.01],
+  ["frameControls", "focusY", "Focus Y", 0, 1, 0.01],
+  ["frameControls", "zoom", "Zoom", 1, 3, 0.01],
+];
+
+const $ = (s) => document.querySelector(s);
+const d = createDither($("#c"), PRESETS["Painterly (auto palette)"]);
+const inputs = {};
+
+for (const [host, key, label, min, max, step] of SLIDERS) {
+  const row = document.createElement("div"); row.className = "row";
+  row.innerHTML = `<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
+  const r = row.querySelector("input"), o = row.querySelector("output");
+  r.addEventListener("input", () => { d.set({ [key]: +r.value }); o.textContent = r.value; sync(); });
+  inputs[key] = { r, o };
+  $("#" + host).appendChild(row);
+}
+for (const k of ["topColor", "bottomColor"]) $("#" + k).addEventListener("input", (e) => { d.set({ [k]: e.target.value }); sync(); });
+
+const segs = (id, key, cast) => $("#" + id).querySelectorAll("button").forEach((b) =>
+  b.addEventListener("click", () => { d.set({ [key]: cast(b.dataset.v) }); sync(); }));
+segs("mode", "mode", String); segs("matrix", "matrix", Number);
+
+function renderPalette() {
+  const host = $("#pal"); host.innerHTML = "";
+  const auto = d.params.mode === "palette" && d.params.autoPalette > 1;
+  if (auto) {
+    d.palette.forEach((c) => { const sw = document.createElement("span"); sw.style.cssText = `width:22px;height:22px;border-radius:3px;background:${c}`; host.appendChild(sw); });
+    const fix = document.createElement("button"); fix.textContent = "Edit";
+    fix.title = "Freeze the auto palette and edit it";
+    fix.addEventListener("click", () => { d.set({ palette: d.palette, autoPalette: 0 }); sync(); });
+    host.appendChild(fix);
+    return;
+  }
+  d.params.palette.forEach((c, i) => {
+    const el = document.createElement("input"); el.type = "color"; el.value = c;
+    el.addEventListener("input", () => { d.params.palette[i] = el.value; d.render(); sync(false); });
+    el.addEventListener("contextmenu", (e) => { e.preventDefault(); if (d.params.palette.length > 2) { d.params.palette.splice(i, 1); d.render(); sync(); } });
+    host.appendChild(el);
+  });
+  if (d.params.palette.length < 8) {
+    const add = document.createElement("button"); add.textContent = "+";
+    add.addEventListener("click", () => { d.params.palette.push("#ffffff"); d.render(); sync(); });
+    host.appendChild(add);
+  }
+}
+
+function sync(full = true) {
+  const P = d.params;
+  for (const k in inputs) { inputs[k].r.value = P[k]; inputs[k].o.textContent = (+P[k]).toFixed(inputs[k].r.step < 1 ? 2 : 0); }
+  $("#topColor").value = P.topColor; $("#bottomColor").value = P.bottomColor;
+  document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === P.mode));
+  document.querySelectorAll("#matrix button").forEach((b) => b.classList.toggle("on", +b.dataset.v === P.matrix));
+  $("#palWrap").style.display = P.mode === "rgb" ? "none" : "";
+  inputs.levels.r.closest(".row").style.display = P.mode === "rgb" ? "" : "none";
+  inputs.autoPalette.r.closest(".row").style.display = P.mode === "palette" ? "" : "none";
+  inputs.amount.r.closest(".row").style.display = P.mode === "palette" ? "" : "none";
+  if (full) renderPalette();
+  $("#json").value = JSON.stringify(P, null, 2);
+}
+
+// presets
+for (const name in PRESETS) {
+  const b = document.createElement("button"); b.textContent = name;
+  b.addEventListener("click", () => { d.set({ ...DEFAULTS, focusX: d.params.focusX, focusY: d.params.focusY, zoom: d.params.zoom, ...structuredClone(PRESETS[name]) }); sync(); });
+  $("#presets").appendChild(b);
+}
+
+// images
+async function useImage(src, el) {
+  document.querySelectorAll("#imgs img").forEach((i) => i.classList.toggle("on", i === el));
+  await d.setImage(src);
+  sync();
+}
+IMAGES.forEach((src, i) => {
+  const img = document.createElement("img"); img.src = src; img.alt = "";
+  img.onerror = () => img.remove();
+  img.addEventListener("click", () => useImage(src, img));
+  $("#imgs").appendChild(img);
+  if (i === 0) img.addEventListener("load", () => useImage(src, img), { once: true });
+});
+const pick = (file) => { if (!file) return; const url = URL.createObjectURL(file); useImage(url, null); };
+$("#drop").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", (e) => pick(e.target.files[0]));
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); });
+
+// output
+$("#export").addEventListener("click", async () => {
+  const blob = await d.exportPNG(+$("#ew").value, +$("#eh").value);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "outshine-dither.png"; a.click();
+});
+$("#copy").addEventListener("click", () => navigator.clipboard?.writeText($("#json").value));
+$("#json").addEventListener("change", () => { try { d.set(JSON.parse($("#json").value)); sync(); } catch {} });
+
+// before/after
+let saved = 1;
+$("#ab").addEventListener("pointerdown", () => { saved = d.params.mix; d.set({ mix: 0 }); });
+addEventListener("pointerup", () => { if (d.params.mix === 0 && saved !== 0) d.set({ mix: saved }); });
+
+addEventListener("resize", () => d.render());
+sync();
+</script>
+</body>
+</html>

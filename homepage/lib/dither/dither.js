@@ -1,0 +1,277 @@
+/*
+  Outshine dither renderer (WebGL 1).
+  One shader used by both the dither tool (homepage/tools/dither) and the live hero,
+  so what you tune in the tool is exactly what renders on the page.
+
+  Dither runs in screen space: cells stay pixel-crisp at any viewport size and DPR,
+  instead of a baked PNG that blurs when it is scaled.
+
+  Usage:
+    const d = createDither(canvas, params);
+    await d.setImage(urlOrImageOrCanvas);
+    d.set({ pixel: 2 });          // merge params, re-render
+    d.render();                    // draw at canvas' CSS size × DPR
+    const blob = await d.exportPNG(2880, 1620);
+*/
+
+export const DEFAULTS = {
+  mode: "palette",        // "palette" = nearest palette colour (natural look with autoPalette), "map" = luminance gradient map, "rgb" = per-channel levels
+  pixel: 2,               // cell size in CSS px
+  matrix: 8,              // Bayer matrix: 2 | 4 | 8
+  levels: 4,              // rgb mode: levels per channel (2–8)
+  palette: ["#1b1030", "#6e8cf5", "#5fc4cc", "#c59bf2", "#f5b8e8", "#f4ecfb"],
+  spread: 1,              // dither strength (0 = hard posterise, 1 = full ordered dither)
+  amount: 0.16,           // palette mode: how far the threshold pushes a colour toward its neighbours
+  autoPalette: 12,        // palette mode: extract N colours from the image (0 = use \`palette\` as given)
+  brightness: 0,          // -1..1
+  contrast: 1,            // 0..2
+  saturation: 1,          // 0..2
+  gamma: 1,               // 0.3..3
+  mix: 1,                 // 0 = original image, 1 = fully dithered
+  // cover fit
+  focusX: 0.5, focusY: 0.5, zoom: 1,
+  // top wash (haze) and bottom fade, applied before the dither so the dither fades with them
+  topColor: "#f4f1ee", topSize: 0, topStrength: 0,
+  bottomColor: "#0d0604", bottomSize: 0.35, bottomStrength: 0.9,
+};
+
+const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+
+const FRAG = `
+precision highp float;
+uniform sampler2D uImg;
+uniform vec2 uRes, uImgSize;
+uniform float uDpr, uPixel, uMatrix, uLevels, uSpread, uMix, uMode;
+uniform float uBright, uContrast, uSat, uGamma;
+uniform vec2 uFocus; uniform float uZoom;
+uniform vec3 uTopCol, uBotCol; uniform float uTopSize, uTopStr, uBotSize, uBotStr;
+uniform vec3 uPal[16];
+uniform float uPalN, uAmount;
+
+float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
+float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
+float bayer8(vec2 a){ return bayer4(.5 * a) * .25 + bayer2(a); }
+float bayer(vec2 a){
+  if (uMatrix < 3.) return bayer2(a);
+  if (uMatrix < 5.) return bayer4(a);
+  return bayer8(a);
+}
+
+vec3 nearest(vec3 c){
+  vec3 best = uPal[0]; float bd = 1e9;
+  for (int i = 0; i < 16; i++) {
+    if (float(i) >= uPalN) break;
+    vec3 d = (c - uPal[i]) * vec3(.50, .70, .40);   // weighted RGB distance
+    float e = dot(d, d);
+    if (e < bd) { bd = e; best = uPal[i]; }
+  }
+  return best;
+}
+vec3 palAt(float i){
+  vec3 r = uPal[0];
+  for (int k = 0; k < 16; k++) { if (float(k) == i) r = uPal[k]; }
+  return r;
+}
+
+// cover fit with focal point and zoom; s in 0..1, top-left origin
+vec2 coverUV(vec2 s){
+  float ra = uRes.x / uRes.y, ia = uImgSize.x / uImgSize.y;
+  vec2 scale = ra > ia ? vec2(1., ia / ra) : vec2(ra / ia, 1.);
+  scale /= uZoom;
+  vec2 off = (1. - scale) * uFocus;
+  return off + s * scale;
+}
+
+vec3 adjust(vec3 c){
+  c = pow(max(c, 0.), vec3(1. / uGamma));
+  float l = dot(c, vec3(.299, .587, .114));
+  c = mix(vec3(l), c, uSat);
+  c = (c - .5) * uContrast + .5 + uBright;
+  return clamp(c, 0., 1.);
+}
+
+vec3 washes(vec3 c, float y){
+  float t = uTopSize > 0. ? (1. - smoothstep(0., uTopSize, y)) * uTopStr : 0.;
+  c = mix(c, uTopCol, t);
+  float b = uBotSize > 0. ? smoothstep(1. - uBotSize, 1., y) * uBotStr : 0.;
+  return mix(c, uBotCol, b);
+}
+
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);   // device px, top-left origin
+  float cell = max(1., floor(uPixel * uDpr + .5));
+  vec2 cc = floor(p / cell);
+  vec2 sc = (cc + .5) * cell / uRes;                        // cell centre in 0..1
+
+  vec3 src = washes(adjust(texture2D(uImg, coverUV(sc)).rgb), sc.y);
+  float b = (bayer(cc) - .5) * uSpread + .5;
+
+  vec3 d;
+  if (uMode < .5) {                       // rgb levels
+    float L = uLevels - 1.;
+    d = floor(src * L + b) / L;
+  } else if (uMode < 1.5) {               // nearest palette colour
+    d = nearest(src + (b - .5) * uAmount);
+  } else {                                // luminance gradient map
+    float l = dot(src, vec3(.299, .587, .114));
+    float f = l * (uPalN - 1.);
+    float i = floor(f);
+    float pick = (f - i) > b ? i + 1. : i;
+    d = palAt(min(pick, uPalN - 1.));
+  }
+
+  vec3 orig = washes(adjust(texture2D(uImg, coverUV(p / uRes)).rgb), p.y / uRes.y);
+  gl_FragColor = vec4(mix(orig, d, uMix), 1.);
+}`;
+
+function extractPalette(img, k, P) {
+  const W = 160, H = Math.max(1, Math.round(160 * (img.naturalHeight || img.height) / (img.naturalWidth || img.width)));
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
+  const data = g.getImageData(0, 0, W, H).data, px = [];
+  for (let i = 0; i < data.length; i += 4) {
+    let r = data[i] / 255, gg = data[i + 1] / 255, b = data[i + 2] / 255;
+    r = Math.pow(r, 1 / P.gamma); gg = Math.pow(gg, 1 / P.gamma); b = Math.pow(b, 1 / P.gamma);
+    const l = .299 * r + .587 * gg + .114 * b;
+    r = l + (r - l) * P.saturation; gg = l + (gg - l) * P.saturation; b = l + (b - l) * P.saturation;
+    const f = (v) => Math.min(1, Math.max(0, (v - .5) * P.contrast + .5 + P.brightness));
+    px.push([f(r), f(gg), f(b)]);
+  }
+  // deterministic init: spread seeds across luminance quantiles
+  const sorted = px.slice().sort((a, b) => (a[0] * .3 + a[1] * .59 + a[2] * .11) - (b[0] * .3 + b[1] * .59 + b[2] * .11));
+  let C = Array.from({ length: k }, (_, i) => sorted[Math.floor((i + .5) / k * (sorted.length - 1))].slice());
+  for (let it = 0; it < 12; it++) {
+    const sum = C.map(() => [0, 0, 0, 0]);
+    for (const p of px) {
+      let bi = 0, bd = 1e9;
+      for (let j = 0; j < k; j++) {
+        const dr = (p[0] - C[j][0]) * .5, dg = (p[1] - C[j][1]) * .7, db = (p[2] - C[j][2]) * .4;
+        const e = dr * dr + dg * dg + db * db; if (e < bd) { bd = e; bi = j; }
+      }
+      const s = sum[bi]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++;
+    }
+    C = C.map((c0, j) => sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : c0);
+  }
+  const toHex = (v) => "#" + v.map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+  return C.map(toHex);
+}
+
+const hex = (h) => {
+  const n = parseInt(h.replace("#", ""), 16);
+  return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+};
+
+export function createDither(canvas, initial = {}) {
+  const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true, premultipliedAlpha: false });
+  if (!gl) throw new Error("WebGL is not available");
+  const params = { ...DEFAULTS, ...initial };
+
+  const sh = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog); gl.useProgram(prog);
+
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "a");
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  let imgSize = [1, 1];
+  let imgEl = null, autoPal = [], autoFor = "";
+
+  const U = {};
+  ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
+   "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
+   "uPal", "uAmount"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+
+  function draw(w, h, dpr) {
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    const P = params;
+    gl.uniform1i(U.uImg, 0);
+    gl.uniform2f(U.uRes, w, h);
+    gl.uniform2f(U.uImgSize, imgSize[0], imgSize[1]);
+    gl.uniform1f(U.uDpr, dpr);
+    gl.uniform1f(U.uPixel, P.pixel);
+    gl.uniform1f(U.uMatrix, P.matrix);
+    gl.uniform1f(U.uLevels, Math.max(2, P.levels));
+    gl.uniform1f(U.uSpread, P.spread);
+    gl.uniform1f(U.uMix, P.mix);
+    gl.uniform1f(U.uMode, P.mode === "rgb" ? 0 : P.mode === "palette" ? 1 : 2);
+    gl.uniform1f(U.uAmount, P.amount);
+    gl.uniform1f(U.uBright, P.brightness);
+    gl.uniform1f(U.uContrast, P.contrast);
+    gl.uniform1f(U.uSat, P.saturation);
+    gl.uniform1f(U.uGamma, P.gamma);
+    gl.uniform2f(U.uFocus, P.focusX, P.focusY);
+    gl.uniform1f(U.uZoom, Math.max(1, P.zoom));
+    gl.uniform3fv(U.uTopCol, hex(P.topColor));
+    gl.uniform3fv(U.uBotCol, hex(P.bottomColor));
+    gl.uniform1f(U.uTopSize, P.topSize); gl.uniform1f(U.uTopStr, P.topStrength);
+    gl.uniform1f(U.uBotSize, P.bottomSize); gl.uniform1f(U.uBotStr, P.bottomStrength);
+    const pal = (P.mode === "palette" && P.autoPalette > 1 && autoPal.length ? autoPal : P.palette).slice(0, 16);
+    gl.uniform1f(U.uPalN, Math.max(2, pal.length));
+    const flat = new Float32Array(48);
+    for (let i = 0; i < 16; i++) flat.set(hex(pal[Math.min(i, pal.length - 1)] || "#000000"), i * 3);
+    gl.uniform3fv(U.uPal, flat);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  // k-means palette from the image, computed after the same colour adjustments the shader applies
+  function refreshPalette() {
+    const k = params.autoPalette | 0;
+    const key = [k, params.brightness, params.contrast, params.saturation, params.gamma,
+      params.topStrength > 0 && params.topColor, params.bottomStrength > 0 && params.bottomColor].join("|");
+    if (!imgEl || k < 2 || key === autoFor) return;
+    autoFor = key; autoPal = extractPalette(imgEl, k, params);
+    // the washes add colours the image does not have: give the dither somewhere to land
+    if (params.bottomStrength > 0) autoPal.push(params.bottomColor);
+    if (params.topStrength > 0) autoPal.push(params.topColor);
+    autoPal = autoPal.slice(0, 16);
+  }
+
+  const api = {
+    params,
+    set(next) { Object.assign(params, next); refreshPalette(); api.render(); return api; },
+    /* the palette in use (auto-extracted or given), as hex */
+    get palette() { return params.mode === "palette" && params.autoPalette > 1 && autoPal.length ? autoPal.slice() : params.palette.slice(); },
+    async setImage(src) {
+      let el = src;
+      if (typeof src === "string") {
+        el = new Image(); el.crossOrigin = "anonymous"; el.src = src;
+        await el.decode();
+      }
+      imgSize = [el.naturalWidth || el.width, el.naturalHeight || el.height];
+      imgEl = el; autoFor = ""; refreshPalette();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
+      api.render();
+      return api;
+    },
+    render() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      draw(Math.max(1, Math.round(canvas.clientWidth * dpr)), Math.max(1, Math.round(canvas.clientHeight * dpr)), dpr);
+    },
+    /* Render at an exact pixel size (DPR 1, so `pixel` = output pixels) and return a PNG blob. */
+    async exportPNG(w, h) {
+      const prevW = canvas.width, prevH = canvas.height;
+      draw(w, h, 1);
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+      canvas.width = prevW; canvas.height = prevH; api.render();
+      return blob;
+    },
+  };
+  return api;
+}
