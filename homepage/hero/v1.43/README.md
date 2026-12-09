@@ -67,3 +67,15 @@ Michał: a gold O on logo hover, use the quote's moment for the structure's proo
 - **Nav colour.** The nav turns ink at progress 0.24, together with the lead line (it used to switch at 0.78, after the flight), with a 0.35s fade. It stays ink into the light section.
 - **Compact nav.** After the first 8px of scroll, the space over the nav and between the nav and its line goes from 16px to 10px (0.5s). The menu card follows.
 - Measured at 1280, 1440 and 1920: the facts stay in one row of three, and the captions fit one line.
+
+## v1.43f · One slide-in
+
+Michał: one reveal style instead of several: a slide-in, from above or below depending on where the element sits.
+
+- **One motion everywhere:** a fade with a 16px slide, 0.9s, `cubic-bezier(.16, 1, .3, 1)`.
+  - From above: the nav line, the nav links and "Talk to an expert".
+  - From below: the H1 word by word, the lede, "See results", the logos and the partners. The proof strip and the mega menu columns use the same 16px slide.
+- **Removed:** the blur on the H1 words, the line drawing from the logo, the letters' own fade, and the 6/8/12/18px variants.
+- **The Redaction line** now rises word by word straight after line 1 (from 0.67s), and its letters develop through the cuts as they rise.
+- The H1 words are inline-blocks, so the slide applies to them (in v1.43d they only faded).
+- Final positions are unchanged.
