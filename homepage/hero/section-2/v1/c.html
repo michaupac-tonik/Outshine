@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · C · A sheet of sand</title>
+<link rel="preload" href="../../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css?v=1d">
+<style>
+  /* C · A sheet of sand. The picture is left alone, exactly as v1.46 shows it, and the type leaves it: the logo bar
+     under the first view's frame grows into a sheet of sand at the foot of the screen, with the frame's inset and
+     rounded corners. Facts in a row of three (four columns each), numbers in Redaction 10, the quote at L 22 under
+     them. On a solid sheet the contrast no longer depends on the picture. */
+  :root { --inset: clamp(5px, .5vw, 10px); }   /* the v1.46 frame */
+  .sheet { position: absolute; z-index: 2; left: var(--inset); right: var(--inset); bottom: var(--inset);
+           border-radius: 8px; background: var(--sand);
+           padding: clamp(32px, 5vh, 48px) calc(var(--nav-pad) - var(--inset)); }
+  .sheet .grid { position: static; padding: 0; row-gap: clamp(32px, 5vh, 48px); }
+  .facts { grid-column: 1 / 13; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); }
+  .facts > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gutter); align-items: baseline; }
+  .facts dt { grid-column: 1 / 5; font: 400 clamp(48px, 4.52vw, 88px)/.9 "R10", Georgia, serif; letter-spacing: -.01em; }
+  .facts dd { grid-column: 1 / 4; margin-top: 16px; font: var(--t-l); color: var(--ink-2); }
+  figure { grid-column: 1 / 8; }
+  blockquote p { font: var(--t-l); color: var(--ink); max-width: 32em; }   /* about 75 characters a line at any width */
+  figcaption { margin-top: 12px; font: var(--t-s); font-weight: 500; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<section class="stage" aria-label="Proof">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="sheet" data-solid>
+    <div class="grid">
+      <dl class="facts">
+        <div><dt data-measure="number 1">21</dt><dd data-measure="caption 1">B2B SaaS and AI companies we advertise for today</dd></div>
+        <div><dt data-measure="number 2">16 years</dt><dd data-measure="caption 2">in digital advertising, almost all clients through referrals</dd></div>
+        <div><dt data-measure="number 3">~70%</dt><dd data-measure="caption 3">more pipeline year over year for Airbyte</dd></div>
+      </dl>
+      <figure>
+        <blockquote><p data-measure="quote">“Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+        <figcaption data-measure="attribution">Colin White, Head of Demand Generation, Clearbit</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+<script src="switch.js"></script>
+<script type="module">
+import { stage } from "./stage.js?v=1d";
+await stage(document.getElementById("bg"));   // the picture exactly as v1.46 has it at this moment
+</script>
+</body>
+</html>

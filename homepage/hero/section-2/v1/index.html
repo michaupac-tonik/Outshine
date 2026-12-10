@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · v1 mockups</title>
+<link rel="stylesheet" href="base.css?v=1d">
+<style>
+  body { padding: 64px var(--nav-pad); font: 400 16px/1.5 "Hanken", system-ui, sans-serif; }
+  h1 { font: 400 clamp(40px, 4vw, 64px)/1 "R10", Georgia, serif; margin-bottom: 16px; }
+  .lede { max-width: 40em; color: var(--ink-2); margin-bottom: 48px; }
+  ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--gutter); }
+  a.card { display: block; height: 100%; padding: 24px; border-radius: 8px; background: var(--sand); color: var(--ink); text-decoration: none; }
+  a.card:hover { background: var(--gold-light, #f3e6c9); }
+  .card strong { display: block; font: var(--t-l); margin-bottom: 8px; }
+  .card span { font: var(--t-s); color: var(--ink-2); }
+</style>
+</head>
+<body>
+<h1>Section 2, the proof strip</h1>
+<p class="lede">Three directions for legible type over the dithered picture, each frozen at scroll progress 0.38 of hero v1.46 (the start of the moment when the whole strip is in, and the picture is at its darkest). The background is the real dither shader, not a still. Contrast numbers are in README.md.</p>
+<ol>
+  <li><a class="card" href="baseline.html"><strong>v1.46 as it is</strong><span>The reference: captions S 14 in ink at 66% over the picture.</span></a></li>
+  <li><a class="card" href="a.html"><strong>A · Calmer light</strong><span>The whole picture treated: a softer dither in larger cells and a little more wash. Type larger and solid, numbers in Redaction 10.</span></a></li>
+  <li><a class="card" href="b.html"><strong>B · A clearing of light</strong><span>Paper cells open in the picture where the type sits, from the left edge, and dissolve back in Bayer order. Facts as rows.</span></a></li>
+  <li><a class="card" href="c.html"><strong>C · A sheet of sand</strong><span>The picture untouched; the logo bar grows into a sand sheet at the foot of the screen that holds the proof.</span></a></li>
+</ol>
+<script src="switch.js"></script>
+</body>
+</html>

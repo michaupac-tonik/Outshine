@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · A · Calmer light</title>
+<link rel="preload" href="../../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css?v=1d">
+<style>
+  /* A · Calmer light. The whole picture is treated, not a patch of it: a little more proof wash (0.55 → 0.62), half
+     the dither spread (1 → 0.4) and larger cells (×1.5). The picture settles into broad patches of tone with pixel
+     edges instead of a fine checker, so the texture behind the type is calm, and the scene is still all pixels.
+     (A stronger wash alone was tried first: at 0.78 the picture flattens into one even checker, busier, not calmer.)
+     The type gets bigger and solid: numbers in Redaction 10, captions and quote at L 22, no transparency. */
+  .grid { align-content: center; row-gap: clamp(40px, 7vh, 72px); }
+  .facts { grid-column: 2 / 11; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); }
+  .facts dt { font: 400 clamp(52px, 5vw, 96px)/.9 "R10", Georgia, serif; letter-spacing: -.01em; font-variant-numeric: lining-nums; }
+  .facts dd { margin: 20px 0 0; font: var(--t-l); color: var(--ink-2); max-width: 14em; }
+  figure { grid-column: 2 / 9; }
+  blockquote p { font: var(--t-l); color: var(--ink); max-width: 32em; }   /* about 75 characters a line at any width */
+  figcaption { margin-top: 12px; font: var(--t-s); font-weight: 500; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<section class="stage" aria-label="Proof">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="grid">
+    <dl class="facts">
+      <div><dt data-measure="number 1">21</dt><dd data-measure="caption 1">B2B SaaS and AI companies we advertise for today</dd></div>
+      <div><dt data-measure="number 2">16 years</dt><dd data-measure="caption 2">in digital advertising, almost all clients through referrals</dd></div>
+      <div><dt data-measure="number 3">~70%</dt><dd data-measure="caption 3">more pipeline year over year for Airbyte</dd></div>
+    </dl>
+    <figure>
+      <blockquote><p data-measure="quote">“Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+      <figcaption data-measure="attribution">Colin White, Head of Demand Generation, Clearbit</figcaption>
+    </figure>
+  </div>
+</section>
+<script src="switch.js"></script>
+<script type="module">
+import { stage } from "./stage.js?v=1d";
+// the section's treatment of the picture: a little more wash, a softer dither, larger cells
+const A = { wash: 0.62, spread: 0.4, cells: 1.5 };
+await stage(document.getElementById("bg"), { treat: (x) => ({ ...x, washAll: A.wash, spread: A.spread, pixel: x.pixel * A.cells }) });
+</script>
+</body>
+</html>

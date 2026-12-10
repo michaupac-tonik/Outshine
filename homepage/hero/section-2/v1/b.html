@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · B · A clearing of light</title>
+<link rel="stylesheet" href="base.css?v=1d">
+<style>
+  /* B · A clearing of light. The picture stays as in v1.46; only where the type sits, a field of paper cells opens
+     in it, on the picture's own cell grid, and dissolves back into the scene in Bayer order (the dissolve v1.46 already
+     uses for the hand-off). The type sits in one block on the left (columns 2–7), the figures keep the right.
+     Facts read as rows: number, then its caption beside it; the quote at L 22 under them. */
+  .grid { align-content: center; }
+  .block { grid-column: 2 / 8; }
+  /* one table: the numbers share a column as wide as the widest ("16 years"), the captions start one gutter after it, capped at 14em */
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--gutter); row-gap: clamp(20px, 3.2vh, 32px); align-items: baseline; }
+  .facts > div { display: contents; }
+  .facts dt { font: var(--t-num); letter-spacing: -.0108em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .facts dd { font: var(--t-l); color: var(--ink-2); max-width: 14em; }
+  figure { margin-top: clamp(40px, 6vh, 64px); }
+  blockquote p { font: var(--t-l); color: var(--ink); }
+  figcaption { margin-top: 12px; font: var(--t-s); font-weight: 500; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<section class="stage" aria-label="Proof">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <canvas class="layer" id="clearing" aria-hidden="true"></canvas>
+  <div class="grid">
+    <div class="block">
+      <dl class="facts">
+        <div><dt data-measure="number 1">21</dt><dd data-measure="caption 1">B2B SaaS and AI companies we advertise for today</dd></div>
+        <div><dt data-measure="number 2">16 years</dt><dd data-measure="caption 2">in digital advertising, almost all clients through referrals</dd></div>
+        <div><dt data-measure="number 3">~70%</dt><dd data-measure="caption 3">more pipeline year over year for Airbyte</dd></div>
+      </dl>
+      <figure>
+        <blockquote><p data-measure="quote">“Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+        <figcaption data-measure="attribution">Colin White, Head of Demand Generation, Clearbit</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+<script src="switch.js"></script>
+<script type="module">
+import { stage, ditherField } from "./stage.js?v=1d";
+// the clearing: solid paper within PAD of the text block, then a Bayer dissolve over FEATHER px (a rounded-rect field).
+// It opens from the left edge of the screen, the side the light comes from, so it reads as light, not as a card.
+const CLEAR = { pad: 32, feather: 150, radius: 96, color: "#f8f6f0" };
+const layer = document.getElementById("clearing"), block = document.querySelector(".block");
+await stage(document.getElementById("bg"), {
+  after: (d, params) => {
+    const r = block.getBoundingClientRect(), s = layer.getBoundingClientRect();
+    const x0 = -CLEAR.radius - CLEAR.feather, x1 = r.right - s.left + CLEAR.pad;
+    const y0 = r.top - s.top - CLEAR.pad, y1 = r.bottom - s.top + CLEAR.pad;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hx = (x1 - x0) / 2 - CLEAR.radius, hy = (y1 - y0) / 2 - CLEAR.radius;
+    ditherField(layer, params.pixel, (x, y) => {
+      const qx = Math.max(Math.abs(x - cx) - hx, 0), qy = Math.max(Math.abs(y - cy) - hy, 0);
+      const out = Math.hypot(qx, qy) - CLEAR.radius;                // < 0 inside the padded block
+      const t = Math.min(1, Math.max(0, 1 - out / CLEAR.feather));
+      return t * t * (3 - 2 * t);
+    }, CLEAR.color);
+  },
+});
+</script>
+</body>
+</html>

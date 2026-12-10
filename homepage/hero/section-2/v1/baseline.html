@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · v1.46 as it is</title>
+<link rel="stylesheet" href="base.css?v=1d">
+<style>
+  /* v1.46 unchanged: facts on columns 2–10, the quote four columns wide, captions S 14 in ink at 66% */
+  .grid { align-content: center; }
+  .strip { grid-column: 2 / 11; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gutter); margin: 0; }
+  .facts dt { font: var(--t-num); letter-spacing: -.0108em; font-variant-numeric: tabular-nums; }
+  .facts dd { margin: 18px 0 0; font: var(--t-s); color: rgba(33, 33, 33, .66); max-width: 15em; }
+  figure { margin: clamp(40px, 7vh, 72px) 0 0; max-width: calc((100% - 8 * var(--gutter)) / 9 * 4 + 3 * var(--gutter)); }
+  blockquote p { font: var(--t-s); }
+  figcaption { margin-top: 8px; font: var(--t-s); color: rgba(33, 33, 33, .66); }
+</style>
+</head>
+<body>
+<section class="stage" aria-label="Proof">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="grid">
+    <div class="strip">
+      <dl class="facts">
+        <div><dt data-measure="number 1">21</dt><dd data-measure="caption 1">B2B SaaS and AI companies we advertise for today</dd></div>
+        <div><dt data-measure="number 2">16 years</dt><dd data-measure="caption 2">in digital advertising, almost all clients through referrals</dd></div>
+        <div><dt data-measure="number 3">~70%</dt><dd data-measure="caption 3">more pipeline year over year for Airbyte</dd></div>
+      </dl>
+      <figure>
+        <blockquote><p data-measure="quote">“Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+        <figcaption data-measure="attribution">Colin White, Head of Demand Generation, Clearbit</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+<script src="switch.js"></script>
+<script type="module">
+import { stage } from "./stage.js?v=1d";
+await stage(document.getElementById("bg"));
+</script>
+</body>
+</html>
