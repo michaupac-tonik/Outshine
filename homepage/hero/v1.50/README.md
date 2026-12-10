@@ -96,3 +96,24 @@ Stills (1440): `stills/v1.50b-exit-0.08-1440.png` (the hero text halfway out), `
 ## v1.50c · Smaller crawl logos
 
 Michał: the logos in the crawl a little smaller. Every logo is now 85% of its optical height. Splunk goes from 19.2 to 16.3px and Heap from 22.7 to 19.3px. Ansarada is held at 10px (85% would be 8.8px) so it stays legible. The partners stay in S 14px.
+
+## v1.50d · The numbers develop from pixels, like "as our clients"
+
+Michał: the section 2 numbers should get the same pixel effect as "as our clients" in the hero.
+
+- **Same mechanism and timing as the H1:**
+  - Each number is split letter by letter (`.c`), and the "~" is a letter of its own.
+  - The H1's own `drawPixel` draws each letter as hard-edged blocks on a canvas over it. It goes through the same `PIX` steps (grids 100 → 70 → 50 → 35 → 20, then the type), at 85ms a step, with the same stagger and scatter.
+- **When:**
+  - The numbers start on section 2's own clock, when the strip arrives with the scroll. Each letter starts with its word's slide-in, so the numbers sharpen as they rise.
+  - When the scroll goes back above the strip, they are pixelated again for the next time.
+  - The exit is unchanged: the soft ease-out fade from v1.50b.
+- **The same as before:**
+  - Ink colour, size and contrast. The worst 5% for the numbers is 12.8:1 at 1280, 1440 and 1920.
+  - Layout: the numbers measure exactly as plain text (65.3 / 260.5 / 182.3px at 1440), because Chrome keeps the kerning across the letter spans. The columns still end on the same line (609 / 675 / 803px).
+- **Accessibility:**
+  - The real text of the numbers stays in the DOM. It is only transparent while a letter is pixelated, and it is plain text again once developed.
+  - Each canvas has `aria-hidden="true"`, the H1's included.
+- **Reduced motion:** sharp numbers at once, no canvases (checked with `prefers-reduced-motion: reduce` emulated).
+
+Still: `stills/v1.50d-numbers-developing-1440.png`, 450ms after the strip arrives: "21" sharp, "16 years" still in blocks.

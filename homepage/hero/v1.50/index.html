@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outshine Hero v1.50b</title>
+<title>Outshine Hero v1.50d</title>
 <link rel="preload" href="../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
 
 <style>
@@ -275,8 +275,9 @@
   /* v1.45: every letter develops from big pixels to the type, with one cut only (as the Redaction 100 → 10 cuts did
      in v1.42). A letter is an inline span, so kerning and widths are exactly those of the plain text and nothing
      moves; while it develops, its glyph is drawn pixelated on a canvas over it and the text itself is transparent. */
-  h1 .c { position: relative; }
-  h1 .c.px { color: transparent; }
+  h1 .c, .interlude dt .c { position: relative; }
+  h1 .c.px, .interlude dt .c.px { color: transparent; }
+  .interlude dt .c canvas { position: absolute; pointer-events: none; }   /* v1.50d: the numbers develop like "as our clients" */
   h1 .c canvas { position: absolute; pointer-events: none; filter: drop-shadow(0 1px 14px rgba(30, 18, 8, .16)); }
 
   /* The lede: left-aligned on the H1's left edge, under the H1 (it follows the H1 down).
@@ -727,7 +728,7 @@ function drawPixel(q, k) {                     // k: 0..grids-1 = pixelated, gri
   if (k >= PIX.grids.length) { q.cv?.remove(); q.cv = null; c.classList.remove("px"); return; }
   const cs = getComputedStyle(c), fs = parseFloat(cs.fontSize), dpr = devicePixelRatio || 1;
   const box = c.getBoundingClientRect();
-  if (!q.cv) { q.cv = document.createElement("canvas"); c.appendChild(q.cv); c.classList.add("px"); }
+  if (!q.cv) { q.cv = document.createElement("canvas"); q.cv.setAttribute("aria-hidden", "true"); c.appendChild(q.cv); c.classList.add("px"); }
   // the canvas overhangs the letter's box: the glyph's ink rises above and falls below the tight line box
   const padX = fs * 0.3, padY = fs * 0.35, W = box.width + 2 * padX, H = box.height + 2 * padY;
   Object.assign(q.cv.style, { left: -padX + "px", top: -padY + "px", width: W + "px", height: H + "px" });
@@ -819,6 +820,14 @@ let revealT0 = 0, anims = [];
 // ---- v1.49: the proof strip's reveal, the hero's own style on a clock of its own. It starts when the scroll passes
 // PROOF_AT (where the nav turns ink) and resets when the scroll goes back above it, so it plays again on the way down.
 const PROOF_AT = QUOTE.in[0] + (QUOTE.in[1] - QUOTE.in[0]) * 0.3, PROOF_BACK = 0.02;
+// v1.50d (Michał: the numbers get the same pixel effect as "as our clients"): each number's words letter by letter,
+// as the H1's last line; the "~" is a letter already (its .hang span)
+document.querySelectorAll(".interlude dt .w").forEach((w) => [...w.childNodes].forEach((n) => {
+  if (n.nodeType !== 3) { n.classList.add("c"); return; }
+  const frag = document.createDocumentFragment();
+  [...n.textContent].forEach((ch) => { const c = document.createElement("span"); c.className = "c"; c.textContent = ch; frag.append(c); });
+  n.replaceWith(frag);
+}));
 const PSTEPS = [];
 const pstep = (els, t0, gap) => [...els].forEach((el, i) => { el.classList.add("sv"); PSTEPS.push({ el, t: t0 + i * gap }); });
 document.querySelectorAll(".interlude .facts > div").forEach((fact, i) => {
@@ -828,14 +837,16 @@ document.querySelectorAll(".interlude .facts > div").forEach((fact, i) => {
 });
 pstep([document.querySelector(".interlude blockquote")], 0.75, 0);  // then the quote,
 pstep(document.querySelectorAll(".interlude figcaption > span"), 0.87, 0.12);   // the name and the role (the lede's gap)
-let proofIn = false, proofAnims = [];
+let proofIn = false, proofAnims = [], proofT0 = 0, pDone = true;
 function proofCue(p) {
   if (!proofIn && p > PROOF_AT) {
     proofIn = true; document.documentElement.classList.add("proof-in");
+    proofT0 = performance.now(); pDone = reduce;
     if (!reduce) proofAnims = PSTEPS.map((s) => s.el.animate(KF.bottom, { duration: REVEAL.dur, delay: s.t * 1000, easing: REVEAL.ease, fill: "backwards" }));
   } else if (proofIn && p < PROOF_AT - PROOF_BACK) {
     proofIn = false; document.documentElement.classList.remove("proof-in");
     proofAnims.forEach((a) => a.cancel()); proofAnims = [];
+    if (!reduce) pplan.forEach((q) => { q.step = 0; drawPixel(q, 0); });   // pixelated again for the next time
   }
 }
 // hanging punctuation: "~" and the opening quote sit outside the column line, so the digits and the words align
@@ -878,6 +889,29 @@ function measureBase() {
 document.fonts.load('80px "R10"').then(() => { measureBase(); plan.forEach((q) => { q.step = reduce ? PIX.grids.length : 0; drawPixel(q, q.step); }); });
 addEventListener("resize", () => { measureBase(); plan.forEach((q) => { if (q.cv) drawPixel(q, q.step); }); });
 window.heroH1 = { plan, drawPixel };   // for review in the console
+// v1.50d: the section 2 numbers develop the same way (same PIX steps, stagger and scatter), on the strip's own clock:
+// each number's letters start with its word's slide-in (PSTEPS), so they sharpen as they rise
+const pplan = PSTEPS.filter((s) => s.el.closest(".interlude dt")).flatMap((s) =>
+  [...s.el.querySelectorAll(".c")].map((c, i) => ({ c, at: s.t * 1000 + i * PIX.stagger + Math.random() * PIX.scatter, step: -1, base: 0 })));
+function measurePBase() {
+  pplan.forEach((q) => {
+    const m = document.createElement("span"); m.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+    q.c.appendChild(m); q.base = m.getBoundingClientRect().top - q.c.getBoundingClientRect().top; m.remove();
+  });
+}
+const pFinal = () => reduce || (proofIn && pDone);
+document.fonts.load('80px "R10"').then(() => { measurePBase(); pplan.forEach((q) => { q.step = pFinal() ? PIX.grids.length : 0; drawPixel(q, q.step); }); });
+addEventListener("resize", () => { measurePBase(); pplan.forEach((q) => { if (q.cv) drawPixel(q, q.step); }); });
+function pStep(now) {
+  let done = true;
+  for (const q of pplan) {
+    const k = Math.min(PIX.grids.length, Math.max(0, Math.floor((now - proofT0 - q.at) / PIX.every)));
+    if (k !== q.step && q.step >= 0) { q.step = k; drawPixel(q, k); }
+    if (k < PIX.grids.length) done = false;
+  }
+  return done;
+}
+window.heroProof = { pplan };   // for review in the console
 function h1Step(now) {
   let done = true;
   for (const q of plan) {
@@ -951,6 +985,7 @@ function frame(now) {
   if (!revealT0 && dawn > REVEAL.at) startReveal(now);
   else if (revealT0 && dawn < REVEAL.at - 0.05) resetReveal();
   if (revealT0 && !h1Done) h1Done = h1Step(now);
+  if (proofIn && !pDone) pDone = pStep(performance.now());   // v1.50d
   const m = animate ? 1 : 0;
 
   // wind on hover (only before the flight starts)
