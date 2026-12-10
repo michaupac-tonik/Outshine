@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="en" class="ink expose">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outshine Hero v1.50</title>
+<link rel="preload" href="../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
+
+<style>
+  @font-face { font-family: "R10";  src: url(../v1/fonts/Redaction_10-Regular.woff2) format("woff2");  font-display: block; }
+  @font-face { font-family: "Hanken"; src: url(../v1/fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  /* v1.33: greyscale antialiasing, so light type on the dark frame does not read a weight heavier than it is */
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  /* v1.31 global rule (Michał): every text block wraps balanced unless a block says otherwise */
+  h1, h2, h3, p, li, blockquote, figcaption, dd, dt, .note { text-wrap: balance; }
+  :root { --light: #f4f1ee; }                 /* = topColor: the colour the hero dissolves into */
+  html, body { background: var(--light); }
+
+  /* The hero is a tall scroll track; the stage stays pinned while the camera moves into the image. */
+  .hero { position: relative; height: 320vh; }
+  /* v1.44: the page opens clean white (the developing reveal); ?dawn=night keeps the black of the v1.43 dawn */
+  html.expose .stage { background: var(--sand); }   /* v1.44 step 1: a clean colour (Michał) */
+  html.expose:not(.white) .stage #bg { opacity: 0; }   /* JS fades it in; no flash before the first frame */
+  html.white, html.white .stage { background: #fff; }   /* ?dawn=white: the variant that opens on pure white */
+  .stage { background: var(--ink); position: sticky; top: 0; height: 100vh; min-height: 640px; overflow: hidden; }
+  .stage #bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; clip-path: var(--clip); }
+  /* v1.31: a gentle shade over the frame for contrast under the white type, deepest behind the opening and the
+     proof bar; the palette stays light. It lifts as the opening leaves, so the flight and the quote stay bright. */
+  .stage::after { content: ""; position: absolute; z-index: 1; pointer-events: none; inset: 0; clip-path: var(--clip);
+                  background: radial-gradient(70% 55% at 50% 52%, rgba(28, 16, 6, .26), rgba(28, 16, 6, .10) 70%, rgba(28, 16, 6, .08)),
+                              linear-gradient(to top, rgba(20, 12, 5, .22), transparent 22%);
+                  opacity: calc(var(--ui) * (1 - var(--leave, 0))); }
+
+  /* placeholder for the next (light) section */
+  .after { height: 100vh; background: var(--light); display: grid; place-items: center; }
+  .after span { font: 500 12px/1 "Hanken", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #a09a92; }
+
+  /* v1.50: ink type, the only state (the compare page's view 5; html.ink is set in the markup, not switched).
+     The dark shade behind the opening becomes a light veil, and the soft dark glow on the type goes. */
+  html.ink .content { color: var(--ink); text-shadow: none; }
+  html.ink h1 .c canvas { filter: none; }
+  html.ink .stage::after { background: radial-gradient(70% 55% at 30% 52%, rgba(248, 246, 240, .30), rgba(248, 246, 240, .10) 70%, rgba(248, 246, 240, 0)); }
+  html.ink .nav, html.ink .logo { color: var(--ink); }
+  html.ink .links a:hover, html.ink .links button:hover { background: rgba(33, 33, 33, .06); }
+  html.ink .nav::after { background: rgba(33, 33, 33, .14); }
+  html.ink .nav .cta { background: var(--ink); color: var(--cream); --fill: var(--paper); --fill-text: var(--ink); }
+  html.ink .content .btn-secondary { color: var(--ink); border-color: rgba(33, 33, 33, .6); --fill: var(--ink); --fill-text: var(--paper); }
+
+
+  /* ---- Four text styles for the whole hero (besides the H1), all Hanken 400:
+     L  22/1.3   mega-menu items, the quote during the flight
+     M  16/1.5   the lede (one size for the whole paragraph; 18 in v1.27)
+     S  14/1.45  nav, buttons, the quote's name, mega-menu headings and notes (dimmed with colour, not size)
+     No mono (v1.27: no new typeface for now). */
+  /* v1.46 preliminary palette, from outshine.com today (its CSS variables and most used colours), with no pure
+     white or black anywhere: white type and fills become paper, black becomes ink. */
+  :root {
+    --ink: #212121;                               /* outshine.com body text (and the moodboard's ink) */
+    --ink-2: #333333;                             /* outshine.com secondary text */
+    --stone: #9b9b9b;                             /* outshine.com muted text */
+    --paper: #f8f6f0;                             /* outshine.com --beige: replaces white (type on the picture, fills) */
+    --sand: #f6ede4;                              /* the frame and the page under it (the reveal's first colour) */
+    --sage: #d0d5d2;                              /* outshine.com grey-green: the cool touch the client liked */
+    --gold: #e6c680;                              /* outshine.com --gold (was #d3b878 in the hero) */
+    --gold-light: #f3e6c9;                        /* outshine.com --gold-hover */
+    --gold-deep: #bfa772;                         /* outshine.com --gold-2 */
+    --cream: var(--paper);
+    --light: #f4f1ee;
+    --nav-h: 36px;                                /* v1.43c (Michał): buttons 40 → 36px, so they crowd the nav less */
+    --nav-top: 16px;                              /* v1.43c: the same space over the nav as between the nav and its hairline */
+    --nav-pad: clamp(16px, 1.7vw, 32px);
+    /* v1.46 (Michał's sketch): the picture sits in a frame with softly rounded corners; under it, a bar for the logos */
+    /* v1.46b (Michał): the reveal opens full-bleed; the frame closes in with the UI (--fk 0 → 1) and opens out
+       again with the first scroll, back to a full-screen picture. The picture is clipped, never resized, so nothing
+       in it moves while the frame does. */
+    --fk: 0; --bk: 0;
+    /* v1.46c (Michał): a thinner frame (-40%: 7px at 1440, was 12px) and a lower bar (50px at 900 tall, was 65px).
+       The bar opens with the logos (--bk), on the reveal's own curve, not with the frame. */
+    --frame: calc(var(--fk) * clamp(5px, .5vw, 10px));
+    --bar-full: clamp(46px, 5.6vh, 60px);
+    --bar: max(var(--frame), calc(var(--bk) * var(--bar-full)));
+    --radius: calc(var(--fk) * 8px);              /* v1.46b: softer corners (were 14px) */
+    --clip: inset(var(--frame) var(--frame) var(--bar) var(--frame) round var(--radius));
+    --ui: 0;                                      /* 0..1, set by the dawn: the UI arrives with the light */
+    --t-l: 400 22px/1.3 "Hanken", system-ui, sans-serif;
+    --t-s: 400 14px/1.45 "Hanken", system-ui, sans-serif;
+  }
+
+  /* ---- Buttons: one shape (rounded, the nav height: 36px since v1.43c), two weights.
+     Primary = filled cream with ink type (only "Talk to an expert", in the nav).
+     Secondary = a hairline outline in the current colour ("See results" in the hero). */
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: var(--nav-h); padding: 0 7px 0 16px; border-radius: 999px;
+         font: var(--t-s); text-decoration: none; white-space: nowrap; cursor: pointer;
+         transition: background-color .25s, color .25s, border-color .25s; }
+
+  .btn-primary { background: var(--cream); color: var(--ink); border: 0; }
+  /* v1.38 (Michał): the outline is as thick as the chevron's stroke, 2px */
+  .btn-secondary { background: transparent; color: var(--paper); border: 2px solid rgba(248, 246, 240, .6); }
+  /* v1.34 global button rule: the chevron sits in a 22px circle at the end of every button. The circle is the label's
+     colour and the chevron is cut out of it, so it shows whatever is behind the button:
+     outline (secondary) → a white circle, the chevron transparent; filled (primary) → an ink circle, the chevron in
+     the cream of the button. The same rule holds inside the hover fill, where the colours swap.
+     The circle sits 9px from the end, the same as its distance from the top and bottom (40 − 22) / 2. */
+  /* v1.37 (Michał): the circle is gold in every button and every state, the chevron always white.
+     The chevron is the circle's background image, so the circle's round edge clips it. */
+  .btn .ico { flex: none; width: 22px; height: 22px; margin-left: 2px; border-radius: 50%;
+              background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M2.75 1 5.5 4 2.75 7' fill='none' stroke='%23f8f6f0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+                          50% 50% / 8px 8px no-repeat, var(--gold); }
+  /* on hover the chevron flies out through the right edge of its circle and comes back in from the left (v1.35) */
+  .btn:hover .ico, .btn:focus-visible .ico { animation: chev-through .5s both; }
+  @keyframes chev-through {
+    0%   { background-position: 50% 50%, 0 0; animation-timing-function: cubic-bezier(.5, 0, .9, .4); }
+    45%  { background-position: calc(50% + 16px) 50%, 0 0; }
+    46%  { background-position: calc(50% - 16px) 50%, 0 0; animation-timing-function: cubic-bezier(.1, .6, .3, 1); }
+    100% { background-position: 50% 50%, 0 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .btn:hover .ico, .btn:focus-visible .ico { animation: none; } }
+
+  /* ---- Rising disc on hover (v1.32, after Michał's note on v1.31): a full disc (the logo's O, no hole) rises from
+     the middle of the button's bottom edge, like the sun over the horizon, until it fills the button; leaving sets it
+     back down the same way. A copy of the label on the fill colour sits over the button, masked by the disc, so the
+     type splits cleanly along its edge.
+     --fill / --fill-text: the colour it fills with and the label on it. */
+  .btn { position: relative; isolation: isolate; }
+  .btn .fill { position: absolute; inset: calc(-1 * var(--bw, 0px)); z-index: 1; display: flex; align-items: center; gap: inherit;
+               padding: 0 calc(9px + var(--bw, 0px)) 0 calc(18px + var(--bw, 0px)); border-radius: inherit; pointer-events: none;
+               background: var(--fill); color: var(--fill-text);
+               --mask: radial-gradient(circle at 50% 100%, #000 var(--ro, 0px), transparent calc(var(--ro, 0px) + .5px));
+               -webkit-mask-image: var(--mask); mask-image: var(--mask); }
+  .btn-primary { --fill: #212121; --fill-text: var(--cream); }
+  .btn-secondary { --bw: 2px; --fill: var(--paper); --fill-text: var(--ink); }
+
+
+  /* ---- Navigation: plain type on the page margins, no pills (after lightspark.com).
+     Logo left, links centred on the page (the same axis as the H1), the CTA right as a text link with the ring. */
+  /* v1.43e (Michał): the nav bar gets a little lower once you scroll: 16px over it and under it become 10px */
+  @property --nav-y { syntax: "<length>"; inherits: true; initial-value: 16px; }
+  :root { --nav-y: var(--nav-top); transition: --nav-y .5s var(--mm-ease); }
+  html.nav-compact { --nav-y: 10px; }
+  .nav { position: fixed; z-index: 6; top: calc(var(--frame) + var(--nav-y)); left: calc(var(--frame) + var(--nav-pad)); right: calc(var(--frame) + var(--nav-pad)); height: var(--nav-h);
+         display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+         font: var(--t-s); color: var(--paper); transition: color .35s ease;
+         }   /* v1.43d: only the logo follows --ui (below); the rest arrives in the staged reveal. v1.25: no drop-in, so the logo's O stays exactly where the sun was */
+  .nav a, .nav button { font: inherit; color: inherit; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
+  .logo { justify-self: start; display: flex; color: var(--gold); transition: color .3s; }
+  .logo svg { display: block; width: 128px; height: auto; }
+  /* v1.43e (Michał): hovering the logo lights its O in gold, the sun it started as */
+  .logo .o { transition: color .45s var(--mm-ease); }
+  .logo:hover .o, .logo:focus-visible .o { color: var(--gold); }
+  /* v1.43b (after solidroad.com): a link's hover is a translucent pill the shape of a button (the button height) */
+  .links { display: flex; gap: 4px; }
+  .links a, .links button { position: relative; display: inline-flex; align-items: center; gap: 7px; height: var(--nav-h);
+    padding: 0 16px; border-radius: 999px; background: rgba(248, 246, 240, 0); transition: background-color .45s var(--mm-ease); }
+  .links a:hover, .links button:hover, .links button[aria-expanded="true"] { background: rgba(248, 246, 240, .14); }
+  html.nav-dark .links a:hover, html.nav-dark .links button:hover { background: rgba(33, 33, 33, .06); }
+  /* v1.43b: a hairline under the nav on the page margins, like the one over the logos */
+  /* v1.46e (Michał): no line under the nav in the hero. It comes in only after the first scroll, with the compact nav:
+     1px, the full width of the viewport, and it fades out while a mega-menu tab is open. */
+  .nav::after { content: ""; position: absolute; left: calc(-1 * (var(--frame) + var(--nav-pad))); right: calc(-1 * (var(--frame) + var(--nav-pad)));
+                bottom: calc(-1 * var(--nav-y)); height: 1px; background: rgba(248, 246, 240, .36); opacity: 0;
+                transition: background-color .3s, opacity .4s var(--mm-ease); }
+  html.nav-compact .nav::after { opacity: 1; }
+  html.nav-compact.mega-open .nav::after { opacity: 0; }
+  html.nav-dark .nav::after { background: rgba(33, 33, 33, .14); }
+  .chev { width: 8px; height: 8px; margin-left: -1px; opacity: .8; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+  .links button[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .nav .cta { justify-self: end; padding: 0 7px 0 16px; background: var(--cream); color: var(--ink); }   /* beats the nav's link reset */
+  html.nav-dark .nav .cta { background: var(--ink); color: var(--cream); --fill: var(--paper); --fill-text: var(--ink); }
+  .nav :focus-visible { outline: 1px solid currentColor; outline-offset: 6px; }
+  /* ---- The O is the sun (moodboard: "Sun = the gold logo circle. The only light source in every scene").
+     A copy of the logo's O sits exactly on it from the first frame, glowing on the black; the dawn is built
+     outwards from its centre. When the rest of the UI arrives (--ui) the copy hands over to the logo itself. */
+  .sun { position: fixed; z-index: 7; left: var(--sun-x, 0px); top: var(--sun-y, 0px); width: var(--sun-w, 17px); height: auto;
+         color: var(--gold); pointer-events: none; opacity: calc((1 - var(--ui)) * var(--pre, 1)); animation: sun-in 1.1s ease-out both;
+         filter: drop-shadow(0 0 6px rgba(230, 198, 128, .75)) drop-shadow(0 0 22px rgba(230, 198, 128, .45)); }
+  @keyframes sun-in { from { opacity: 0; } }
+  html:not(.sun-placed) .sun { visibility: hidden; }   /* v1.46g: never at the corner before the script has put it on the O */
+  .logo { opacity: var(--ui); filter: drop-shadow(0 0 calc((1 - var(--ui)) * 14px) rgba(230, 198, 128, .5)); }
+  @media (prefers-reduced-motion: reduce) { .sun { display: none; } }
+  /* dark type when the menu is open, and over the light section after the flight */
+  html.nav-dark .nav { color: var(--ink); }
+  html.nav-dark .logo { color: var(--ink); }
+
+  /* v1.43d staged reveal: everything in the sequence waits hidden until the reveal starts (JS animates it in) */
+  html:not(.revealed) .rv { opacity: 0; }
+  html:not(.revealed) .nav::after { opacity: 0; }
+
+  /* ---- Mega menu (v1.43, after solidroad.com): one cream shell from the top edge on the page's 12 columns.
+     It grows to the open panel's height and, when you move between menus, morphs to the next one's height
+     while the content crossfades sideways in the direction you moved. Items are rows: a hairline, a title,
+     a dimmed line under it; hover tints the row and slides a gold chevron in. */
+  :root { --mm-ease: cubic-bezier(.6, 0, .05, 1); --mm-t: .5s; }
+  /* v1.43b (Michał): the open menu is a card of its own with round corners, hanging under the nav's hairline
+     on the page margins. It opens like Solidroad's (from 96% and transparent, from its top edge); between menus
+     it keeps its place and only morphs its height. */
+  .mega { position: fixed; z-index: 5; top: calc(var(--frame) + 2 * var(--nav-y) + var(--nav-h) + 10px); left: calc(var(--frame) + var(--nav-pad)); right: calc(var(--frame) + var(--nav-pad));   /* v1.46: inside the frame */
+          color: var(--ink); background: var(--cream); border-radius: 20px; overflow: hidden;
+          box-shadow: 0 24px 60px -20px rgba(18, 12, 6, .45);
+          height: var(--mh, 0px); opacity: 0; transform: translateY(-6px) scale(.96); transform-origin: 50% 0; visibility: hidden;
+          transition: height var(--mm-t) var(--mm-ease), opacity .3s ease, transform .35s var(--mm-ease), visibility 0s .35s; }
+  .mega.open { opacity: 1; transform: none; visibility: visible;
+               transition: height var(--mm-t) var(--mm-ease), opacity .35s ease, transform var(--mm-t) var(--mm-ease), visibility 0s; }
+  .mega.instant { transition: none; }
+  .mm { position: absolute; left: 0; right: 0; top: 0;
+        padding: 28px 24px 32px;
+        display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: start;
+        visibility: hidden; pointer-events: none; }
+  .mm.on { visibility: visible; pointer-events: auto; }
+  .mm > * { opacity: 0; transform: translateX(calc(var(--dir, 0) * 24px)) translateY(calc((1 - var(--dir, 0) * var(--dir, 0)) * 16px));
+            transition: opacity .22s ease, transform .22s ease; }
+  .mm.on > * { opacity: 1; transform: none;
+               transition: opacity .45s ease calc(.08s + var(--i, 0) * .05s), transform var(--mm-t) var(--mm-ease) calc(.04s + var(--i, 0) * .05s); }
+  .mm h3 { margin: 0 0 12px; font: var(--t-s); color: #8a8178; }
+  .mm ul { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid rgba(33, 33, 33, .1); }
+  .mm a { color: inherit; text-decoration: none; }
+  .mm .row { position: relative; display: block; margin: 0 -16px; padding: 15px 44px 15px 16px;
+             border-top: 1px solid rgba(33, 33, 33, .1); background: rgba(33, 33, 33, 0);
+             transition: background-color .45s var(--mm-ease); }
+  .mm li:first-child .row { border-top-color: transparent; }
+  .mm ul { border-top: 1px solid rgba(33, 33, 33, .1); }
+  .mm .t { display: block; font: var(--t-s); letter-spacing: -.005em; text-wrap: balance; }
+  .mm .d { display: block; margin-top: 2px; font: var(--t-s); color: #7a7168; text-wrap: balance; }
+  .mm .row::after {                                  /* the gold chevron, slides in on hover */
+    content: ""; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; margin-top: -4px;
+    border: solid var(--gold); border-width: 2px 2px 0 0; transform: translateX(-6px) rotate(45deg); opacity: 0;
+    transition: opacity .3s ease, transform .45s var(--mm-ease); }
+  .mm .row:hover, .mm .row:focus-visible { background: rgba(33, 33, 33, .045); outline: none; }
+  .mm .row:hover::after, .mm .row:focus-visible::after { opacity: 1; transform: translateX(0) rotate(45deg); }
+  .mm .feature { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between;
+                 background: #efe9dd; border-radius: 16px; padding: 20px 20px 18px; }
+  .mm .feature h3 { margin-bottom: 20px; }
+  .mm .feature .n { display: block; font: var(--t-l); letter-spacing: -.01em; text-wrap: balance; }
+  .mm .feature .note { margin: 6px 0 0; font: var(--t-s); color: #7a7168; }
+  .mm .feature .more { align-self: flex-start; margin-top: 24px; font: var(--t-s); border-bottom: 1px solid var(--gold); padding-bottom: 2px;
+                       transition: border-color .3s; }
+  .mm .feature .more:hover { border-color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) {
+    .mega, .mega.open, .mm > *, .mm.on > *, .mm .row, .mm .row::after, .links a, .links button { transition-duration: 0s !important; transition-delay: 0s !important; }
+  }
+  /* v1.46b: the menu's shade and blur cover the picture only, not the frame or the logo bar */
+  .scrim { position: fixed; inset: 0; clip-path: var(--clip); z-index: 4; background: rgba(18, 12, 6, .38);
+           -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; visibility: hidden; transition: opacity var(--mm-t) var(--mm-ease), visibility 0s var(--mm-t); }
+  html.mega-open .scrim { opacity: 1; visibility: visible; transition-delay: 0s; }
+
+  /* ---- Hero content (01 Opening). H1 per the sketch: a Hanken line, then a Redaction line set to the right. */
+  .content { position: absolute; inset: var(--frame) var(--frame) var(--bar); z-index: 2; color: var(--paper); pointer-events: none;
+             opacity: calc(1 - var(--leave, 0)); transform: translateY(calc(var(--leave, 0) * -24px)); }
+  .content a { pointer-events: auto; }
+  /* v1.28: the H1 and the lede are one block, centred both ways in the space between the nav and the proof bar */
+  .opening { position: absolute; left: var(--nav-pad); right: var(--nav-pad);
+             top: calc(var(--nav-top) + var(--nav-h)); bottom: clamp(20px, 3.2vh, 34px);
+             display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left;
+             transform: translateY(calc(var(--push, 0px) + var(--optical))); }
+  /* v1.30 optical centring: the H1's letters rise above its tight line box and the block is heaviest at the top,
+     so the geometric centre reads high. The block sits a little below it. */
+  .opening { --optical: clamp(18px, 3.2vh, 40px); }
+  /* v1.40/v1.41 (Michał): the whole opening block (the lede centred under the H1) starts on the line of column 2
+     of the page's 12-column grid (the mega menu's: inside the nav margins, 24px gutters). */
+  :root { --cols: 12; --gutter: 24px; --open-col: 2; }
+  .opening { right: auto;
+             left: calc(var(--nav-pad) + (var(--open-col) - 1) * ((100% - 2 * var(--nav-pad) - (var(--cols) - 1) * var(--gutter)) / var(--cols) + var(--gutter))); }
+  h1 { margin: 0; font-weight: 400; text-align: left;
+       font-size: clamp(56px, 7.3vw, 140px); line-height: .85; letter-spacing: -.03em; font-family: "R10", serif; }
+  /* v1.46b (Michał): a step smaller (105px at 1440, was 135px), and the second line indented as in the sketch */
+  h1 .l1 + .l1 { margin-left: .6em; }
+  /* v1.46 (Michał): the H1 scaled right up (135px at 1440, was 65px), to get the most out of Redaction against the small
+     type and the picture. The rest of the scale stays: L 22, S 14. Tracking keeps its proportion (-2px at 65px = -.03em). */
+  h1 .l1 { display: block; }
+  /* H1 rule (v1.27): line 2 starts exactly under the pivot word of line 1 (.pivot), measured from the type,
+     so the indent follows the words at every size instead of a viewport value. */
+  /* v1.44 (client feedback: no serif + sans mix): the whole H1 is Redaction 10, flush left with the lede, no indent. */
+  h1 .l2 { display: block; margin: 0; }
+  h1 .w { display: inline-block; }   /* v1.43f: words can slide (a transform needs a box) */
+  /* v1.45: every letter develops from big pixels to the type, with one cut only (as the Redaction 100 → 10 cuts did
+     in v1.42). A letter is an inline span, so kerning and widths are exactly those of the plain text and nothing
+     moves; while it develops, its glyph is drawn pixelated on a canvas over it and the text itself is transparent. */
+  h1 .c { position: relative; }
+  h1 .c.px { color: transparent; }
+  h1 .c canvas { position: absolute; pointer-events: none; filter: drop-shadow(0 1px 14px rgba(30, 18, 8, .16)); }
+
+  /* The lede: left-aligned on the H1's left edge, under the H1 (it follows the H1 down).
+     "See results" closes the description as a link, so it belongs to the sentence instead of standing apart. */
+  .content { text-shadow: 0 1px 14px rgba(30, 18, 8, .16); }   /* softer: the shade over the frame now carries the contrast */
+  /* v1.30: the lede is set left (ragged right) in a column centred on the page; the button follows its left edge */
+  /* v1.33: the lede's two paragraphs are two blocks of about the same width. The column is narrow enough that
+     balanced wrapping gives the first 2 lines and the second 3, both near the same measure; JS fine-tunes it. */
+  /* v1.45 (Michał): the block's spacing measured on the ink, on the 8px rhythm. The H1's last line has no
+     descenders, so its baseline is its visual bottom: H1 baseline → lede cap height = 40px (was about 54px at 1440×900),
+     lede last baseline → button = 32px (was about 29px). The margins below are those gaps minus the type's own
+     space under the baseline and above the cap height. */
+  .lede { margin-top: 26px; width: var(--lede-w, 29em); font-size: 14px;
+          display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+  .lede p { margin: 0; font: var(--t-s); }   /* v1.43g (Michał): body text 14px, one size fewer in the hero */
+  .lede p.set { white-space: nowrap; }   /* v1.36 (Michał): breaks set by hand after "display" and "and"; they override balance */
+  .lede p + p { margin-top: 6px; }                                     /* a line break, not an empty line */
+  .lede .btn { margin-top: 27px; }
+
+  /* The bottom of the frame: proof only. A hairline, then one quiet row on the nav margins:
+     the client logos over the left, the three results on the right. */
+  /* v1.46 (Michał's sketch): the logos leave the picture for a bar of their own under it, in ink on the frame's
+     colour, so they read clearly while staying quiet. Left and right on the nav's margins. */
+  .foot { position: absolute; left: var(--nav-pad); right: var(--nav-pad); bottom: calc(-1 * var(--bar)); height: var(--bar-full);   /* sits on the viewport's bottom edge; the bar opens under it */
+          display: flex; align-items: center; justify-content: space-between; gap: clamp(80px, 6.4vw, 120px);   /* Michał: the logo crawl and the partners are separate modules */
+          }   /* v1.43c (Michał): no hairline over the logos */
+  /* v1.43b (Michał): no end ticks on the hairline */
+  /* v1.32 (Michał): the right end closes the bar with the agency's partner status, from the badges in the
+     outshine.com footer. Set as text in S (the official badges are full-colour and must not be recoloured):
+     the platform in white, the status dimmed, thin dots between. */
+  .partners { flex: none; display: flex; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none;
+              font: var(--t-s); color: var(--ink); white-space: nowrap; text-shadow: none; }
+  .partners li + li::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 14px; border-radius: 50%;
+                              background: rgba(33, 33, 33, .3); vertical-align: middle; }
+  .partners span { color: rgba(33, 33, 33, .6); }
+  .partners i { font-style: normal; }
+  @media (max-width: 1400px) { .partners .long { display: none; } }   /* "Microsoft Elite Partner" where the bar is short */
+  /* v1.46f (Michał): only the client logos crawl, slowly and without end; the partner status stands still.
+     The row is repeated (copies hidden from assistive tech), the track moves by one set's width per loop, and the
+     ends fade so logos slide in and out softly. Hover slows it right down; reduced motion stands it still. */
+  .crawl { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; overflow: hidden;
+           --fade: 48px; margin-left: calc(-1 * var(--fade));   /* the fade sits outside the margin, so the row starts on it */
+           -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - 2 * var(--fade)), transparent);
+                   mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - 2 * var(--fade)), transparent); }
+  .crawl .track { display: flex; flex: none; padding-left: var(--fade); will-change: transform; }
+  .logos { --gap: clamp(28px, 2.4vw, 44px); flex: none; display: flex; align-items: center; gap: var(--gap);
+           margin: 0; padding: 0 var(--gap) 0 0; list-style: none; }
+  .logos img { display: block; width: auto; opacity: .72; filter: brightness(0) invert(13%); transition: opacity .25s; }   /* the white logo files, in ink (#212121, not black) */
+  .logos li:hover img { opacity: 1; }
+  /* ---- 02 Proof strip during the flight (v1.49: section 2 v1.5, approved by Michał; the mockups and their contrast
+     measurements are in hero/section-2/). Two columns on the 12-column grid, the block centred on the viewport:
+     - left (columns 2–5): the three facts one under another, the numbers in D2 (Redaction 10, the H1 a step down),
+       each caption in the body style (S 14) in two balanced lines of up to 21em;
+     - right (columns 8–11): the client's voice, the quote in Redaction 10 at L 22, the byline (name, role) in S 14;
+       its last line on the same baseline as the facts' last line.
+     A soft paper glow under the type, the dark-type twin of the H1's shade. */
+  :root { --t-d2: 400 clamp(56px, 5.6vw, 108px)/.85 "R10", Georgia, serif; }   /* D2: the H1 (D1) a step down */
+  .interlude { position: absolute; inset: var(--frame) var(--frame) var(--bar); z-index: 2; padding: 0 var(--nav-pad);
+               display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gutter);
+               grid-template-rows: 1fr auto 1fr; color: var(--ink); text-align: left; pointer-events: none;
+               opacity: calc(1 - var(--gone, 0)); }   /* the content leaves with the scroll, before the flight */
+  .interlude > * { text-shadow: 0 0 20px rgba(248, 246, 240, .9), 0 0 3px rgba(248, 246, 240, .5); }
+  .interlude .facts { grid-row: 2; grid-column: 2 / 6; margin: 0; display: grid; row-gap: clamp(32px, 5vh, 48px); align-self: last baseline; }
+  .interlude .facts dt { font: var(--t-d2); letter-spacing: -.03em; white-space: nowrap; font-feature-settings: "lnum"; }
+  /* number baseline → caption cap height = 24px at 1440 (the line box adds ~7px under the baseline, S 14 ~5px over the cap) */
+  .interlude .facts dd { margin: 12px 0 0; font: var(--t-s); color: var(--ink-2); max-width: 21em; text-wrap: balance; }
+  .interlude .voice { grid-row: 2; grid-column: 8 / 12; margin: 0; align-self: last baseline; }
+  .interlude blockquote { margin: 0; }
+  .interlude blockquote p { margin: 0; font: 400 22px/1.3 "R10", Georgia, serif; letter-spacing: -.005em; color: var(--ink); text-wrap: balance; }
+  /* quote last baseline → byline cap height = 24px */
+  .interlude figcaption { margin-top: 13px; display: grid; font: var(--t-s); }
+  .interlude .name { color: var(--ink); }
+  .interlude .role { color: var(--ink-2); }
+  .interlude .hang { display: inline-block; }   /* hanging punctuation, pulled into the margin by JS */
+  /* the reveal, as the hero's (JS): hidden until the strip arrives; words can move (a transform needs a box) */
+  .interlude .w { display: inline-block; }
+  html:not(.proof-in) .interlude .sv { opacity: 0; }
+  @media (prefers-reduced-transparency: reduce) {
+    .scrim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 12, 6, .6); }
+  }
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <a class="logo" href="/" aria-label="Outshine, home"><svg viewBox="0 0 391.556 48.8488" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<path class="o" d="M50.6678 24.4207C50.6678 37.9125 39.3265 48.8488 25.3339 48.8488C11.3413 48.8488 0 37.9125 0 24.4207C0 10.9363 11.3413 0 25.3339 0C39.3265 0 50.6678 10.9363 50.6678 24.4207ZM25.3413 11.6065C18.2566 11.6065 12.5123 17.314 12.5123 24.3544C12.5123 31.3949 18.2566 37.1024 25.3413 37.1024C32.4259 37.1024 38.1702 31.3949 38.1702 24.3544C38.1702 17.314 32.4259 11.6065 25.3413 11.6065Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M66.3616 1.58337H78.1889V28.9572C78.1889 34.1713 81.7976 38.3985 86.2457 38.3985C90.6939 38.3985 94.3025 34.1713 94.3025 28.9572V1.58337H106.145V31.9178C106.145 41.256 97.2409 48.8267 86.2531 48.8267C75.2726 48.8267 66.3616 41.256 66.3616 31.9178V1.58337ZM196.618 6.04626L192.95 13.1972C189.717 11.7243 186.123 9.29401 182.478 10.9952C181.646 11.3782 180.916 11.9158 180.445 12.7185C179.797 13.8305 179.981 15.0457 180.762 16.0325C181.881 17.4539 184.046 18.0946 185.696 18.6469C192.928 21.0919 199.195 22.911 199.446 31.9693C199.541 35.2833 198.643 39.2013 196.654 41.8893C193.392 46.2712 188.008 48.7162 182.684 48.7162C177.19 48.7162 170.083 46.5658 165.871 43.0161L170.658 33.9946L174.016 35.9535C176.601 37.5222 179.959 38.9435 183.052 38.2512C186.867 37.4043 188.634 33.0961 185.011 30.6658C182.765 29.1561 179.804 28.7363 177.271 27.8967C171.895 26.1219 168.426 23.5664 167.771 17.6674C167.565 15.8484 167.528 14.1693 167.881 12.365C168.684 8.20406 171.217 4.66173 174.9 2.55548C179.885 0.110468 186.521 0.110468 191.816 1.81167C192.884 2.17253 196.64 3.2993 197.045 4.30824C197.266 4.86057 196.868 5.56757 196.618 6.04626ZM121.647 1.58337H153.13V11.7096H143.188V47.2433H131.405V11.7096H121.647V1.58337ZM215.176 1.58337H226.959V19.2582H244.082V1.58337H256.049V47.2433H244.082V28.4638H226.959V47.2433H215.176V1.58337ZM273.356 1.58337H285.213V47.2433H273.356V1.58337ZM302.63 1.58337H314.597L336.322 29.5685V1.58337H348.105V47.2433H336.322L314.597 19.2582V47.2433H302.63V1.58337ZM365.596 1.58337H391.556V11.7096H377.446V19.2582H390.82V29.5685H377.446V37.0729H391.556V47.2433H365.596V1.58337Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>
+</svg></a>
+  <div class="links">
+    <button type="button" aria-expanded="false" aria-controls="mm-services" data-dd="mm-services">Services<svg class="chev" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.75 4 5.5l3-2.75" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <a href="#results">Results</a>
+    <button type="button" aria-expanded="false" aria-controls="mm-how" data-dd="mm-how">How we work<svg class="chev" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.75 4 5.5l3-2.75" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" aria-expanded="false" aria-controls="mm-about" data-dd="mm-about">About<svg class="chev" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.75 4 5.5l3-2.75" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <a class="cta btn btn-primary" href="#contact">Talk to an expert<span class="ico" aria-hidden="true"></span></a>
+</nav>
+
+<!-- mega menu: items from structure v3.11 (00 Navigation, 07 What we do, 12 Footer). v1.43: the one-line descriptions
+     are draft copy, based on outshine.com (klient/obecna-strona.md); the How we work notes are from v1.42. -->
+<div class="mega">
+  <div class="mm" id="mm-services" role="region" aria-label="Services">
+    <div style="grid-column: 1 / 4; --i: 0"><h3>Channels</h3><ul><li><a class="row" href="/paid-search"><span class="t">Paid search</span><span class="d">Google and Microsoft Ads</span></a></li><li><a class="row" href="/paid-social"><span class="t">Paid social</span><span class="d">LinkedIn and Meta</span></a></li><li><a class="row" href="/display-programmatic"><span class="t">Display &amp; programmatic</span><span class="d">Reach and retargeting across the web</span></a></li><li><a class="row" href="/abm"><span class="t">ABM</span><span class="d">Programs aimed at your target accounts</span></a></li></ul></div>
+    <div style="grid-column: 4 / 7; --i: 1"><h3>Foundation</h3><ul><li><a class="row" href="/analytics"><span class="t">Analytics</span><span class="d">Full-funnel data, from the ad to your CRM</span></a></li><li><a class="row" href="/attribution-reporting"><span class="t">Attribution &amp; reporting</span><span class="d">Reporting tied to pipeline and revenue</span></a></li></ul></div>
+    <div style="grid-column: 7 / 10; --i: 2"><h3>Around the campaigns</h3><ul><li><a class="row" href="/strategy"><span class="t">Strategy</span><span class="d">Benchmarks, a forecast and a plan</span></a></li><li><a class="row" href="/creative-production"><span class="t">Creative production</span><span class="d">Ads made and tested for each channel</span></a></li></ul></div>
+    <div class="feature" style="grid-column: 10 / 13; --i: 3"><div><h3>Client result</h3><span class="n">~70% more pipeline, year over year</span><p class="note">Airbyte</p></div>
+      <a class="more" href="#results">Read the case study</a></div>
+  </div>
+  <div class="mm" id="mm-how" role="region" aria-label="How we work">
+    <div style="grid-column: 1 / 4; --i: 0"><ul><li><a class="row" href="/approach"><span class="t">Approach</span><span class="d">How we build and run your program, and how we show its impact on growth.</span></a></li></ul></div>
+    <div style="grid-column: 4 / 7; --i: 1"><ul><li><a class="row" href="/pricing"><span class="t">Pricing</span><span class="d">A fixed monthly fee. We never charge based on your spend.</span></a></li></ul></div>
+    <div style="grid-column: 7 / 10; --i: 2"><ul><li><a class="row" href="/ai-for-advertising"><span class="t">Our tools</span><span class="d">Purpose-built AI tools, including Outshine MCP: ask questions of your data.</span></a></li></ul></div>
+    <div style="grid-column: 10 / 13; --i: 3"><ul><li><a class="row" href="/partners"><span class="t">Partners</span><span class="d">Google Premier Partner, Microsoft, LinkedIn, Meta.</span></a></li></ul></div>
+  </div>
+  <div class="mm" id="mm-about" role="region" aria-label="About">
+    <div style="grid-column: 1 / 4; --i: 0"><h3>Company</h3><ul><li><a class="row" href="/about"><span class="t">About us</span><span class="d">Who we are and how we work</span></a></li><li><a class="row" href="/team"><span class="t">Team</span><span class="d">The experts you talk to every day</span></a></li><li><a class="row" href="/careers"><span class="t">Careers</span><span class="d">Open roles</span></a></li></ul></div>
+    <div style="grid-column: 4 / 7; --i: 1"><h3>Read and talk</h3><ul><li><a class="row" href="/blog"><span class="t">Blog</span><span class="d">Notes on B2B advertising</span></a></li><li><a class="row" href="/contact"><span class="t">Contact</span><span class="d">Talk to an expert</span></a></li></ul></div>
+    <div style="grid-column: 7 / 10; --i: 2"><h3>Trust</h3><ul><li><a class="row" href="/security"><span class="t">Security</span><span class="d">How we protect your data</span></a></li><li><a class="row" href="/soc-2"><span class="t">SOC 2 report</span><span class="d">Available on request</span></a></li></ul></div>
+  </div>
+</div>
+<div class="scrim" aria-hidden="true"></div>
+<svg class="sun" viewBox="0 0 50.668 48.849" aria-hidden="true" focusable="false"><path d="M50.6678 24.4207C50.6678 37.9125 39.3265 48.8488 25.3339 48.8488C11.3413 48.8488 0 37.9125 0 24.4207C0 10.9363 11.3413 0 25.3339 0C39.3265 0 50.6678 10.9363 50.6678 24.4207ZM25.3413 11.6065C18.2566 11.6065 12.5123 17.314 12.5123 24.3544C12.5123 31.3949 18.2566 37.1024 25.3413 37.1024C32.4259 37.1024 38.1702 31.3949 38.1702 24.3544C38.1702 17.314 32.4259 11.6065 25.3413 11.6065Z" fill-rule="evenodd" fill="currentColor"/></svg>
+<section class="hero" id="hero" aria-label="Hero">
+  <div class="stage"><canvas id="bg" aria-hidden="true"></canvas>
+    <div class="content">
+      <div class="opening">
+      <h1 class="h1" aria-label="We are as ambitious as our clients."><span class="l1" aria-hidden="true">We are</span><span class="l1" aria-hidden="true">as <span class="pivot">ambitious</span></span><span class="l2" id="h1serif" aria-hidden="true">as our clients</span></h1>
+      <div class="lede">
+        <p>The advertising partner for B2B SaaS and AI companies ready to scale what already works.</p>
+        <p class="set">Bespoke programs in paid search, paid social, display<br>and ABM, run by the experts you talk to every day and<br>backed by tools we build in-house.</p>
+        <a class="btn btn-secondary" href="#results">See results<span class="ico" aria-hidden="true"></span></a>
+      </div>
+      </div>
+      <div class="foot">
+        <div class="crawl"><div class="track"><ul class="logos" aria-label="Clients"><li><img src="img/clients/splunk.png" alt="Splunk" style="height:19.2px" width="65" height="20"></li><li><img src="img/clients/karbon.png" alt="Karbon" style="height:21.4px" width="65" height="21"></li><li><img src="img/clients/leandata.png" alt="LeanData" style="height:16.9px" width="78" height="17"></li><li><img src="img/clients/ansarada.png" alt="Ansarada" style="height:10.4px" width="91" height="10"></li><li><img src="img/clients/tines.png" alt="Tines" style="height:20.0px" width="65" height="20"></li><li><img src="img/clients/twilio.png" alt="Twilio" style="height:17.7px" width="56" height="18"></li><li><img src="img/clients/dscout.png" alt="dscout" style="height:13.9px" width="73" height="14"></li><li><img src="img/clients/clearbit.png" alt="Clearbit" style="height:21.5px" width="80" height="22"></li><li><img src="img/clients/postman.png" alt="Postman" style="height:22.1px" width="25" height="22"></li><li><img src="img/clients/heap.png" alt="Heap" style="height:22.7px" width="57" height="23"></li><li><img src="img/clients/redis.png" alt="Redis" style="height:16.5px" width="54" height="16"></li></ul></div></div>
+        <ul class="partners" aria-label="Partner status"><li>Google <span>Premier Partner</span></li><li>Microsoft<i class="long"> Advertising</i> <span>Elite Partner</span></li><li>Meta <span>Business Partner</span></li></ul>
+      </div>
+    </div>
+    <!-- 02 Proof strip (structure v3.11). Facts from klient/mapa-klienta.md (21 active clients, ~16 years, almost all
+         through referrals) and the Airbyte result; the quote is the client's own words (Clearbit), as in v1.28. -->
+    <div class="interlude">
+      <dl class="facts">
+        <div><dt><span class="w">21</span></dt><dd>B2B SaaS and AI companies we advertise for today</dd></div>
+        <div><dt><span class="w">16</span> <span class="w">years</span></dt><dd>in digital advertising, almost all clients through referrals</dd></div>
+        <div><dt><span class="w"><span class="hang">~</span>70%</span></dt><dd>more pipeline year over year for Airbyte</dd></div>
+      </dl>
+      <figure class="voice">
+        <blockquote><p><span class="hang">“</span>Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+        <figcaption><span class="name">Colin White</span><span class="role">Head of Demand Generation, Clearbit</span></figcaption>
+      </figure>
+    </div></div>
+</section>
+<section class="after" aria-label="Next section placeholder"><span>Next section (light)</span></section>
+
+<script type="module">
+import { createDither, DEFAULTS } from "../../lib/dither/dither.js?v=1.44b";   // the query busts the cache of the shared library
+
+// Michał's settings for cover C · Painterly, second pass (2026-12-09): new framing, light top wash, small bottom fade
+const LOOK = {
+  mode: "palette", pixel: 2, matrix: 8, levels: 4, spread: 1, amount: 0.18, autoPalette: 12,
+  brightness: 0, contrast: 1.04, saturation: 1.1, gamma: 1, mix: 1,
+  focusX: 0.36, focusY: 0.5, zoom: 1,
+  topColor: "#f4f1ee", topSize: 1, topStrength: 0.15,
+  bottomColor: "#120806", bottomSize: 0.5, bottomStrength: 0.34,   // v1.19: a deeper bottom, so white type holds (was 0.82 / 0.15)
+};
+
+// v1.50: the one look, v1.48's "vivid" with ink type (v1.48c ?look=vivid&ink=1): the colour lifted a little, a lighter
+// top haze, and a soft sand fade at the bottom, since ink type needs no dark one
+Object.assign(LOOK, { saturation: 1.14, contrast: 1.02, topStrength: 0.1, bottomColor: "#f6ede4", bottomSize: 0.4, bottomStrength: 0.22 });
+
+// v1.47: present-day figures (Flora edits of cover C, everything but the figures kept). ?fig=a-nano-r|a-nano|b-nano|a-gpt|b-gpt|orig
+// v1.47c: "-r" = reframed (Michał): the cloud and figures 5% lower, the horizon raised from 0.92 to 0.85, so it shows
+// above the logo bar. A vertical remap of the picture (see README); the motion masks below are moved with it.
+// v1.48: vivid recolours of a-nano-r (Flora, the same scene and framing): vivid-peach-r (default), vivid-blue-r,
+// vivid-mood-r (the moodboard's palette as a reference), vivid-peach-gpt-r; a-nano-r = v1.47.
+// v1.50: the one picture, a-nano-r (v1.47c, approved)
+const PICTURE = "img/cover-c-a-nano-r.jpg";
+// The remap, src image Y → reframed Y: [0,.10]→[0,.15] (top sky), [.10,.62]→[.15,.67] (cloud and figures, rigid),
+// [.62,.905]→[.67,.835] (lower sky, compressed), [.905,1]→[.835,1] (the fields, stretched)
+const REMAP = [[0, 0], [0.10, 0.15], [0.62, 0.67], [0.905, 0.835], [1, 1]];
+const remapY = (y) => { for (let i = 1; i < REMAP.length; i++) { const [a0, b0] = REMAP[i - 1], [a1, b1] = REMAP[i];
+  if (y <= a1) return b0 + (y - a0) / (a1 - a0) * (b1 - b0); } return y; };
+
+// Motion set-up for cover C (image UV), as in v1.5
+const MOTION = {
+  overscan: 0.04,
+  layerX: 0.648, layerY: 0.37, layerRX: 0.24, layerRY: 0.30, layerFeather: 0.72,
+  flowScaleX: 1.6, flowScaleY: 5, skyLine: 0.88,
+  evolveScale: 7, horizonY0: 0.6, horizonY1: 0.86,
+  protectX: 0.664, protectY: 0.268, protectRX: 0.055, protectRY: 0.128, protectSoft: 0.12,   // figures + feet
+  coreX: 0.665, coreY: 0.48, coreRX: 0.19, coreRY: 0.13, coreShadeLightOnly: true,                                   // the main cloud's body
+  driftAngle: 0, driftTop: 1.2, driftHorizon: 1.0,
+};
+
+// Strengths at 1× on the review sliders (defaults: Air 2.2, Evolve 3, Michał 2026-12-09)
+const CURSOR = { x: 0.010, y: 0.007, parallaxX: 0.004, parallaxY: 0.003 };
+const BOB = { x: 0.002, y: 0.003 };
+const AIR = { amp: 0.009, speed: 0.03, drift: 0.018, cycle: 7,
+              evolveHorizon: 0.006, evolveCloud: 0.005, evolveSpeed: 0.05, coreEvolve: 0.012, coreShade: 0.07 };
+const GUST = 0.9;                              // scrolling stirs the air for a moment
+
+// Scroll = a straight flight toward one point under the figures' feet. That point stays put on screen
+// (the vanishing point) and every plane expands around it at its own rate: sky slowest, then the horizon,
+// the ground in perspective (faster toward the bottom), the main cloud with the figures fastest,
+// and two mist planes that fly past the lens. The dither stays the structure all the way:
+// cells grow as we get closer, brush strokes are softened before the dither, and the hand-off to the
+// light section is an ordered-dither dissolve (cells switch to --light in Bayer order).
+// Dawn built by the dither: the page opens on clean black, then the scene is built dot by dot.
+// Cells light up in Bayer order (sparse dots first, then denser), starting at the horizon on the left where the
+// light comes from and in the brightest parts of the sky. They use the final palette from the first dot:
+// warm and dim at first light, then the final colour. Cells stay at 2px throughout.
+const DAWN = {
+  hold: 0.4,               // clean black first (s); v1.44 expose: 0.15 of clean light (?dawn=white: 0.5)
+  duration: 5.2,           // the sunrise (s); v1.44 expose: 2.2 (Michał; ?dawn=white: 3.9)
+  sun: [0.16, 0.9],        // screen space
+  band: 0.55,              // how gradual the build is across the frame
+  black: "#212121",          // v1.46: ink, not black
+};
+
+// v1.44 (Michał, to test): the scene is developed from light instead of built from black. The frame opens
+// clean --light, then the scene's own 2px cells appear like a photograph developing: darkest first, brightest last,
+// in a scattered order, a little overexposed at first; the exposure comes down and the softening clears.
+// The cells keep their final size the whole way (Michał: no big pixels turning into small ones). ?dawn=night = the v1.43 dawn.
+const DAWN_MODE = null;   // v1.50: the default dawn only (was ?dawn=)
+const EXPOSE = {
+  on: DAWN_MODE !== "night",
+  cells: DAWN_MODE === "develop" || DAWN_MODE === "white",   // ?dawn=develop: cells appear dark first; default: the whole frame comes out of the light
+  white: DAWN_MODE === "white",   // the variant that opens on pure white (Michał: the dark cells are too crisp on it)
+  wash: 0.55,              // overexposure at the start (washAll), down to 0 with the picture
+  curve: 1,                // 1 = even; < 1 the light lingers
+  build: [0.12, 0.98],     // the cells develop while the exposure falls from 0.98 to 0.12
+  pace: 1.6,               // ?dawn=white only: > 1, the first cells come sooner
+  chaos: 0.3,              // scatter around the tone order (0 = strictly dark → light)
+  paper: "#ffffff",        // ?dawn=white only: opens clean white, like an empty browser window
+  blur: 0.012,             // image-space softening at the start
+  // v1.44 (Michał): before the reveal, 1) a clean #f6ede4, 2) the reveal's first frame with Lightroom-like
+  // Shadows +100 and Blacks +100 fading in from 0 to 100%, 3) the reveal itself (the lift eases out with it)
+  solid: 0.4,              // s of the clean colour
+  fadeIn: 0.8,             // s for the first frame to fade in
+  lift: [1, 1],            // shadows, blacks (0..1 = 0..+100)
+  liftOut: 0.6,            // the lift is gone by this point of the (eased) development
+  ease: 2,                 // ease-out power of the development (1 = linear)
+};
+if (EXPOSE.on) Object.assign(DAWN, EXPOSE.white ? { hold: 0.5, duration: 3.9 } : { hold: EXPOSE.solid + EXPOSE.fadeIn, duration: 2.2 });
+
+const DIVE = {
+  target: [0.665, 0.50],   // image UV
+  zoom: 9,                 // camera zoom at the end of the flight (the cloud plane)
+  flyTo: 0.86,             // progress where the flight ends
+  planes: { diveSky: 0.28, diveHorizon: 0.4, diveGround: 1.25, diveCloud: 1 },
+  cellGrow: 0.33,          // cell size × zoom^cellGrow  (2px → ~4px)
+  amountGain: 0.08,        // the dither gets a little stronger as we go in
+  blur: 0.0035,            // image-space softening of brush strokes at full depth
+  lighten: 0.3,            // how far the frame leans toward --light before the dissolve
+  proofWash: 0.62,         // v1.43h (Michał): the frame lightens sooner, as the proof strip comes in, for its contrast (v1.49: 0.55 → 0.62)
+  proofWashAt: [0.1, 0.3], // scroll progress: the wash builds up just ahead of the strip (in: 0.18–0.38)
+  dissolveFrom: 0.7, dissolveTo: 0.98,
+};
+
+{   // v1.47c: the masks follow the reframed picture
+  for (const k of ["layerY", "protectY", "coreY", "skyLine", "horizonY0", "horizonY1"]) MOTION[k] = +remapY(MOTION[k]).toFixed(4);
+  DIVE.target = [DIVE.target[0], +remapY(DIVE.target[1]).toFixed(4)];
+}
+
+const FRAME_OUT = 0.1;
+// v1.46d: one balanced sequence on the reveal clock (s). The frame and bar first, as the stage for the rest; then
+// the nav and the H1 from the top down; the logos and partners settle into the bar as it lands; the lede and the
+// button close it. Everything is in by ~2.2s (was ~2.9s, with the bar as a late extra).
+const FRAME_T = 0, FRAME_DUR = 1.0;   // v1.46b: scroll progress by which the frame has opened out to a full-screen picture
+const QUOTE = { in: [0.18, 0.38], out: [0.56, 0.66] };
+// v1.49 (section 2 v1.5, direction A "Calmer light"): while the strip is in, the picture settles into broad patches of
+// tone: half the dither spread and larger cells, eased in with the proof wash and out as the strip leaves
+const PROOF = { spread: 0.4, cells: 1.5 };   // the proof strip (v1.43e: a longer way in, room for its parts to arrive in turn)
+
+const canvas = document.getElementById("bg");
+const d = createDither(canvas, { ...DEFAULTS, ...LOOK, ...MOTION });
+await d.setImage(PICTURE);
+window.hero = d;   // for review in the console
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const k = { cursor: 1, air: 2.2, evolve: 3, gust: 2 };   // the motion strengths (the review panel's defaults)
+
+// pointer, eased
+const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener("pointermove", (e) => {
+  ptr.tx = (e.clientX / innerWidth) * 2 - 1;
+  ptr.ty = (e.clientY / innerHeight) * 2 - 1;
+});
+document.documentElement.addEventListener("pointerleave", () => { ptr.tx = 0; ptr.ty = 0; });
+
+// scroll progress through the pinned track (0 = top, 1 = fully dissolved)
+const hero = document.getElementById("hero");
+const progress = () => {
+  const track = hero.offsetHeight - innerHeight;
+  return Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / track));
+};
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// dawn state: plays once on load; the Dawn slider scrubs it, Replay plays it again
+let dawnT = reduce ? 1e9 : -DAWN.hold, scrub = null;
+
+// The sun is the logo's O: its centre in screen space (0..1, y up as in the shader), and the glowing copy placed on it
+// v1.46g (Michał): the copy follows the logo's O itself, every frame. Since v1.46 the nav moves with the frame as
+// it closes in (and with the compact nav), so a position read once at load left the sun off the O by up to 7px.
+const sunEl = document.querySelector(".sun"), logoO = document.querySelector(".logo .o");
+let sunPos = DAWN.sun, sunKey = "";
+function placeSun() {
+  const b = logoO.getBoundingClientRect();
+  const key = `${b.left.toFixed(2)},${b.top.toFixed(2)},${b.width.toFixed(2)}`;
+  if (key === sunKey) return; sunKey = key; document.documentElement.classList.add("sun-placed");
+  const st = document.documentElement.style;
+  st.setProperty("--sun-x", b.left + "px"); st.setProperty("--sun-y", b.top + "px"); st.setProperty("--sun-w", b.width + "px");
+  sunPos = [(b.left + b.width / 2) / innerWidth, 1 - (b.top + b.height / 2) / innerHeight];
+}
+placeSun(); addEventListener("resize", placeSun);
+
+// H1 rule: line 2's indent = the pivot word's offset inside line 1, in em (so it scales with the H1)
+const h1El = document.querySelector("h1"), pivot = h1El.querySelector(".pivot");
+function placeH1() {
+  const fs = parseFloat(getComputedStyle(h1El).fontSize);
+  h1El.style.setProperty("--h1-indent", "0em");   // v1.44: no indent any more
+}
+// The opening is centred; if that would put the H1's letters over the two figures (the bottom of the protected
+// ellipse, in image UV), it moves down just enough to clear their feet, and never into the proof bar.
+const opening = document.querySelector(".opening");
+function placeOpening() {
+  opening.style.setProperty("--push", "0px");
+  const ia = IMG[0] / IMG[1], ra = canvas.clientWidth / canvas.clientHeight;
+  const sc1 = (ra > ia ? ia / ra : 1) / (1 + MOTION.overscan);
+  const feetV = MOTION.protectY + MOTION.protectRY;
+  const feetY = (feetV - (1 - sc1) * LOOK.focusY) / sc1 * innerHeight;
+  const glyphTop = pivot.getBoundingClientRect().top + parseFloat(getComputedStyle(h1El).fontSize) * 0.12;
+  const room = opening.getBoundingClientRect().bottom - document.querySelector(".lede").getBoundingClientRect().bottom;
+  opening.style.setProperty("--push", Math.max(0, Math.min(room, feetY + 8 - glyphTop)).toFixed(1) + "px");
+}
+
+// ---- Rising-disc buttons (v1.32). The disc's centre is the middle of the bottom edge; its radius grows to the
+// distance to the top corners, so the fill is complete exactly when the disc clears them.
+const DISC = { rise: 0.42, set: 0.34 };   // seconds
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+function discButton(btn) {
+  const fill = document.createElement("span"); fill.className = "fill"; fill.setAttribute("aria-hidden", "true");
+  fill.innerHTML = btn.innerHTML; btn.appendChild(fill);
+  let k = 0, from = 0, to = 0, t0 = 0, dur = 1, raf = 0, lit = false;
+  function paint() {
+    const r = fill.getBoundingClientRect();
+    fill.style.setProperty("--ro", (Math.hypot(r.width / 2, r.height) + 1) * k + "px");
+    // v1.38: once the disc fills the button, the button underneath takes the fill colour too. Otherwise its own
+    // colour shows as a thin anti-aliased rim around the fill (the light outline on the primary button).
+    const full = k > 0.999 && to === 1;
+    if (full !== lit) {
+      lit = full;
+      btn.style.transition = "none";
+      btn.style.backgroundColor = full ? getComputedStyle(fill).backgroundColor : "";
+      btn.style.borderColor = full ? "transparent" : "";
+      requestAnimationFrame(() => (btn.style.transition = ""));
+    }
+  }
+  function run(now) {
+    const t = Math.min(1, (now - t0) / 1000 / dur);
+    k = from + (to - from) * easeOut(t); paint();
+    raf = t < 1 ? requestAnimationFrame(run) : 0;
+  }
+  function go(target) {
+    if (reduce) { to = target; k = target; paint(); return; }
+    // leaving: give the button its own colour back before the disc starts to set
+    from = k; to = target; if (!target) paint();
+    dur = (target ? DISC.rise : DISC.set) * Math.max(0.3, Math.abs(target - k)); t0 = performance.now();
+    if (!raf) raf = requestAnimationFrame(run);
+  }
+  btn.addEventListener("pointerenter", () => go(1));
+  btn.addEventListener("pointerleave", () => go(0));
+  btn.addEventListener("focus", () => go(1));
+  btn.addEventListener("blur", () => go(0));
+}
+document.querySelectorAll(".btn").forEach(discButton);
+
+// Lede: try column widths and keep the one where the two balanced paragraphs come out closest in width
+// (each paragraph's widest line), so they read as two blocks of the same measure.
+const lede = document.querySelector(".lede"), ledeP = [...lede.querySelectorAll("p")];
+function widest(p) {
+  const r = document.createRange(); r.selectNodeContents(p);
+  return Math.max(...[...r.getClientRects()].map((q) => q.width));
+}
+function fitLede() {
+  // v1.36: the second paragraph's lines are set by hand and may run a little longer than the first;
+  // the column takes the longest set line, and the first paragraph balances inside it.
+  lede.style.setProperty("--lede-w", Math.ceil(widest(ledeP[1])) + 1 + "px");
+}
+document.fonts.ready.then(fitLede); addEventListener("resize", fitLede);
+
+// v1.29 (Michał): the opening is centred exactly and the H1 may overlap the figures. Set to true for the v1.28 guard.
+const FIGURE_GUARD = false;
+document.fonts.ready.then(() => { placeH1(); if (FIGURE_GUARD) placeOpening(); });
+addEventListener("resize", () => { placeH1(); if (FIGURE_GUARD) placeOpening(); });
+const TOTAL = DAWN.duration;
+
+// Wind on hover: over the main cloud the cursor is an extra gust that stirs it into eddies.
+// It builds up after a short delay, eases in and out, and its centre trails the cursor.
+// The top edge darkens like a sky toward its zenith, before the dither (Michał's sketch: #777 multiply, ~150px).
+// It fades out as the flight starts.
+const ZENITH = { strength: 0.9, color: "#777777", size: 0.34 };
+
+// v1.15: large slow billows (whirlMode 1) instead of the fine swirl, so it reads with the dither; feet protected
+const WHIRL = { delay: 0.25, rise: 1.2, fall: 0.7, follow: 1.8, radius: 0.17, strength: 2.4, speed: 0.45 };   // v1.16: stronger
+const IMG = [2720, 1530];
+const hov = { sx: -1, sy: -1, x: MOTION.coreX, y: MOTION.coreY, held: 0, amt: 0, time: 0 };
+addEventListener("pointermove", (e) => { hov.sx = e.clientX / innerWidth; hov.sy = e.clientY / innerHeight; });
+document.documentElement.addEventListener("pointerleave", () => { hov.sx = -1; });
+function toImage(sx, sy) {   // screen 0..1 → image UV, as coverUV in the shader (zoom 1, no flight)
+  const ra = canvas.clientWidth / canvas.clientHeight, ia = IMG[0] / IMG[1];
+  const sc = (ra > ia ? [1, ia / ra] : [ra / ia, 1]).map((v) => v / (1 + MOTION.overscan));
+  return [(1 - sc[0]) * LOOK.focusX + sx * sc[0], (1 - sc[1]) * LOOK.focusY + sy * sc[1]];
+}
+
+// v1.45 (Michał): every H1 line develops like the Redaction 100 → 70 → 50 → 35 → 20 → 10 cuts did, but with one
+// cut only: each letter is rendered from Redaction 10 at a coarse pixel grid (hard-edged blocks), then finer grids,
+// then the type itself. The canvas sits over the letter; the letter's box never changes, so nothing jumps.
+const PIX = {
+  grids: [100, 70, 50, 35, 20],   // the old cut names: pixel size = font size × grid / scale
+  scale: 1200,                    // Michał: a little smaller blocks (was 900): 65px type → 5.4, 3.8, 2.7, 1.9, 1.1px
+  every: 85,                      // ms per step (as the cuts stepped)
+  stagger: 45, scatter: 520,      // ms between letters in a line, and the random scatter (as before)
+};
+let plan = [], h1Done = reduce;
+function drawPixel(q, k) {                     // k: 0..grids-1 = pixelated, grids.length = the type itself
+  const c = q.c;
+  if (k >= PIX.grids.length) { q.cv?.remove(); q.cv = null; c.classList.remove("px"); return; }
+  const cs = getComputedStyle(c), fs = parseFloat(cs.fontSize), dpr = devicePixelRatio || 1;
+  const box = c.getBoundingClientRect();
+  if (!q.cv) { q.cv = document.createElement("canvas"); c.appendChild(q.cv); c.classList.add("px"); }
+  // the canvas overhangs the letter's box: the glyph's ink rises above and falls below the tight line box
+  const padX = fs * 0.3, padY = fs * 0.35, W = box.width + 2 * padX, H = box.height + 2 * padY;
+  Object.assign(q.cv.style, { left: -padX + "px", top: -padY + "px", width: W + "px", height: H + "px" });
+  const px = Math.max(1, fs * PIX.grids[k] / PIX.scale);                    // one block, in CSS px
+  // v1.45 fix (Michał: the letters jumped): the block grid is centred on the glyph's ink, so every grid size samples
+  // the letter symmetrically around the same point; before, the grid hung from the canvas corner and the letter
+  // shifted by up to half a block from one step to the next
+  const ch = c.firstChild.textContent;
+  const g = (drawPixel.small || (drawPixel.small = document.createElement("canvas"))).getContext("2d", { willReadFrequently: true });
+  g.font = `${fs}px ${cs.fontFamily}`;
+  const mt = g.measureText(ch);
+  const cx = padX + (mt.actualBoundingBoxRight - mt.actualBoundingBoxLeft) / 2;
+  const cy = padY + q.base - (mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2;
+  const mod = (a, b) => ((a % b) + b) % b;
+  const gx0 = mod(cx - px / 2, px) - px, gy0 = mod(cy - px / 2, px) - px;   // grid origin (≤ 0) with a block centred on the ink
+  const sw = Math.ceil((W - gx0) / px), sh = Math.ceil((H - gy0) / px);
+  const small = g.canvas; small.width = sw; small.height = sh;           // (resizing resets the context)
+  g.font = `${fs / px}px ${cs.fontFamily}`; g.textBaseline = "alphabetic"; g.fillStyle = "#000";
+  g.fillText(ch, (padX - gx0) / px, (padY + q.base - gy0) / px);
+  const im = g.getImageData(0, 0, sw, sh), d = im.data, [R, G, B] = getComputedStyle(c.parentNode).color.match(/\d+/g).map(Number);   // the H1's colour (the letter itself is transparent)
+  let bx = 0, by = 0, bn = 0;
+  for (let i = 0; i < d.length; i += 4) {                              // hard-edged blocks
+    const on = d[i + 3] > 110; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = on ? 255 : 0;
+    if (on) { const j = i / 4; bx += j % sw; by += (j / sw) | 0; bn++; }
+  }
+  g.putImageData(im, 0, 0);
+  // the blocks' centre of mass is moved onto the letter's own (measured once at full size), so a coarse grid that
+  // loses a thin stroke on one side does not drag the letter: it develops in place
+  if (!q.cen || q.cenFs !== fs) {
+    const hi = document.createElement("canvas"), hw = Math.ceil(W), hh = Math.ceil(H); hi.width = hw; hi.height = hh;
+    const hg = hi.getContext("2d", { willReadFrequently: true }); hg.font = `${fs}px ${cs.fontFamily}`; hg.fillText(ch, padX, padY + q.base);
+    const hd = hg.getImageData(0, 0, hw, hh).data; let sx = 0, sy = 0, sn = 0;
+    for (let i = 3; i < hd.length; i += 4) { const a = hd[i]; if (a) { const j = (i - 3) / 4; sx += (j % hw + .5) * a; sy += (((j / hw) | 0) + .5) * a; sn += a; } }
+    q.cen = [sx / sn, sy / sn]; q.cenFs = fs;
+  }
+  const dx = bn ? q.cen[0] - (gx0 + (bx / bn + .5) * px) : 0, dy = bn ? q.cen[1] - (gy0 + (by / bn + .5) * px) : 0;
+  q.cv.width = Math.round(W * dpr); q.cv.height = Math.round(H * dpr);
+  const o = q.cv.getContext("2d"); o.imageSmoothingEnabled = false;
+  o.drawImage(small, (gx0 + dx) * dpr, (gy0 + dy) * dpr, sw * px * dpr, sh * px * dpr);
+}
+// ---- v1.43d staged reveal (Michał: the elements arrive one after another, in sync). One clock starts when the
+// dawn passes REVEAL.at; every step has its start (s) on it. Web Animations, so they never fight the hover transitions.
+// v1.43f (Michał): one reveal style for everything: a slide-in with a fade, the same distance, length and curve.
+// Elements at the top (the nav) come down from above; everything else comes up from below.
+const REVEAL = { at: EXPOSE.on ? 0.7 : 0.55,   // v1.44: white type waits until the light has come down enough
+                 ease: "cubic-bezier(.16, 1, .3, 1)", dur: 900, dist: 16, l2: 0.67 };
+const navEl = document.querySelector(".nav");
+document.querySelectorAll("h1 .l1, h1 .l2").forEach((line) => [...line.childNodes].forEach((n) => {   // every line word by word ("ambitious" is the .pivot span already)
+  if (n.nodeType !== 3) { n.classList.add("w"); return; }
+  const frag = document.createDocumentFragment();
+  n.textContent.split(/(\s+)/).forEach((t) => { if (!t) return; if (/^\s+$/.test(t)) frag.append(t); else { const w = document.createElement("span"); w.className = "w"; w.textContent = t; frag.append(w); } });
+  n.replaceWith(frag);
+}));
+document.querySelectorAll("h1 .l2 .w").forEach((w) => {               // and the last line's words letter by letter
+  const txt = w.textContent; w.textContent = "";
+  [...txt].forEach((ch) => { const c = document.createElement("span"); c.className = "c"; c.textContent = ch; w.appendChild(c); });
+});
+const STEPS = [];
+const step = (els, t0, gap, kind) => [...els].forEach((el, i) => { el.classList.add("rv"); STEPS.push({ el, t: t0 + i * gap, kind }); });
+step(document.querySelectorAll(".links > *"), 0.2, 0.07, "top");
+step([document.querySelector(".nav .cta")], 0.5, 0, "top");
+step(document.querySelectorAll("h1 .w"), 0.35, 0.08, "bottom");   // all three lines word by word; their letters develop as they rise
+// v1.46f: the crawl. Three sets of the client logos; the copies share the reveal, staggered on from the first
+const crawlTrack = document.querySelector(".crawl .track"), crawlSet = crawlTrack.querySelector(".logos");
+for (let i = 0; i < 2; i++) {
+  const c = crawlSet.cloneNode(true); c.setAttribute("aria-hidden", "true"); c.removeAttribute("aria-label");
+  c.querySelectorAll("img").forEach((im) => (im.alt = "")); crawlTrack.append(c);
+}
+const CRAWL = { speed: 22, hover: 0.2 };   // px/s, and the playback rate under the pointer
+let crawlAnim = null;
+function startCrawl() {
+  crawlAnim?.cancel(); crawlAnim = null;
+  if (reduce) return;
+  const w = crawlSet.getBoundingClientRect().width;
+  crawlAnim = crawlTrack.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-w}px)` }],
+                                 { duration: (w / CRAWL.speed) * 1000, iterations: Infinity });
+}
+if (document.readyState === "complete") startCrawl(); else addEventListener("load", startCrawl);
+addEventListener("resize", startCrawl);
+crawlTrack.addEventListener("pointerenter", () => crawlAnim?.updatePlaybackRate(CRAWL.hover));
+crawlTrack.addEventListener("pointerleave", () => crawlAnim?.updatePlaybackRate(1));
+step(document.querySelectorAll(".logos li"), 0.45, 0.04, "bottom");
+step(document.querySelectorAll(".partners li"), 0.65, 0.06, "bottom");
+step(document.querySelectorAll(".lede > p"), 1.0, 0.12, "bottom");
+step([document.querySelector(".lede .btn")], 1.3, 0, "bottom");
+const slide = (dir) => [{ opacity: 0, translate: `0 ${dir * REVEAL.dist}px` }, { opacity: 1, translate: "0 0" }];
+const KF = { top: slide(-1), bottom: slide(1) };
+let revealT0 = 0, anims = [];
+// ---- v1.49: the proof strip's reveal, the hero's own style on a clock of its own. It starts when the scroll passes
+// PROOF_AT (where the nav turns ink) and resets when the scroll goes back above it, so it plays again on the way down.
+const PROOF_AT = QUOTE.in[0] + (QUOTE.in[1] - QUOTE.in[0]) * 0.3, PROOF_BACK = 0.02;
+const PSTEPS = [];
+const pstep = (els, t0, gap) => [...els].forEach((el, i) => { el.classList.add("sv"); PSTEPS.push({ el, t: t0 + i * gap }); });
+document.querySelectorAll(".interlude .facts > div").forEach((fact, i) => {
+  const t = i * 0.24;                                              // the facts in turn, top to bottom
+  pstep(fact.querySelectorAll("dt .w"), t, 0.08);                  // the number word by word (the H1's gap)
+  pstep([fact.querySelector("dd")], t + 0.12, 0);                  // its caption after it
+});
+pstep([document.querySelector(".interlude blockquote")], 0.75, 0);  // then the quote,
+pstep(document.querySelectorAll(".interlude figcaption > span"), 0.87, 0.12);   // the name and the role (the lede's gap)
+let proofIn = false, proofAnims = [];
+function proofCue(p) {
+  if (!proofIn && p > PROOF_AT) {
+    proofIn = true; document.documentElement.classList.add("proof-in");
+    if (!reduce) proofAnims = PSTEPS.map((s) => s.el.animate(KF.bottom, { duration: REVEAL.dur, delay: s.t * 1000, easing: REVEAL.ease, fill: "backwards" }));
+  } else if (proofIn && p < PROOF_AT - PROOF_BACK) {
+    proofIn = false; document.documentElement.classList.remove("proof-in");
+    proofAnims.forEach((a) => a.cancel()); proofAnims = [];
+  }
+}
+// hanging punctuation: "~" and the opening quote sit outside the column line, so the digits and the words align
+const hangAll = () => document.querySelectorAll(".interlude .hang").forEach((h) => { h.style.marginLeft = ""; h.style.marginLeft = -h.getBoundingClientRect().width + "px"; });
+// the captions run in two lines (Michał): up to 21em; a short one that would fit in one line gets a measure of about
+// 60% of its length, so balanced wrapping breaks it in two
+const twoLines = () => document.querySelectorAll(".interlude .facts dd").forEach((dd) => {
+  dd.style.maxWidth = ""; dd.style.whiteSpace = "nowrap";
+  const r = document.createRange(); r.selectNodeContents(dd);
+  const one = r.getBoundingClientRect().width, max = parseFloat(getComputedStyle(dd).maxWidth);
+  dd.style.whiteSpace = "";
+  if (one <= max) dd.style.maxWidth = Math.ceil(one * 0.6) + "px";
+});
+// Hanken has no preload here, so wait for the faces the strip uses, not only for fonts.ready
+Promise.all([document.fonts.load('14px "Hanken"'), document.fonts.load('22px "R10"')]).then(() => { hangAll(); twoLines(); });
+addEventListener("resize", () => { hangAll(); twoLines(); });
+function startReveal(now) {
+  revealT0 = now; document.documentElement.classList.add("revealed");
+  if (reduce) return;
+  anims = STEPS.map((s) => s.el.animate(KF[s.kind], { duration: REVEAL.dur, delay: s.t * 1000, easing: REVEAL.ease, fill: "backwards" }));
+  // v1.46e: the nav line is not part of the reveal any more (it comes with the first scroll)
+}
+function resetReveal() {
+  anims.forEach((a) => a.cancel()); anims = []; revealT0 = 0;
+  document.documentElement.classList.remove("revealed");
+  if (!reduce) { h1Done = false; plan.forEach((q) => { q.step = 0; drawPixel(q, 0); }); }
+}
+// each letter: its line's start on the reveal clock, then a stagger and a scatter (as the cuts did)
+plan = [...document.querySelectorAll("h1 .l2")].flatMap((line) => {   // Michał: the effect on "as our clients" only
+  const first = STEPS.find((s) => s.el === line.querySelector(".w"));
+  return [...line.querySelectorAll(".c")].map((c, i) => ({ c, at: first.t * 1000 + i * PIX.stagger + Math.random() * PIX.scatter, step: -1, base: 0 }));
+});
+// the baseline inside each letter's box (for drawing the glyph in the same place), measured once fonts are in
+function measureBase() {
+  plan.forEach((q) => {
+    const m = document.createElement("span"); m.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+    q.c.appendChild(m); q.base = m.getBoundingClientRect().top - q.c.getBoundingClientRect().top; m.remove();
+  });
+}
+document.fonts.load('80px "R10"').then(() => { measureBase(); plan.forEach((q) => { q.step = reduce ? PIX.grids.length : 0; drawPixel(q, q.step); }); });
+addEventListener("resize", () => { measureBase(); plan.forEach((q) => { if (q.cv) drawPixel(q, q.step); }); });
+window.heroH1 = { plan, drawPixel };   // for review in the console
+function h1Step(now) {
+  let done = true;
+  for (const q of plan) {
+    const age = now - revealT0 - q.at;
+    const k = Math.min(PIX.grids.length, Math.max(0, Math.floor(age / PIX.every)));
+    if (k !== q.step && q.step >= 0) { q.step = k; drawPixel(q, k); }
+    if (k < PIX.grids.length) done = false;
+  }
+  return done;
+}
+
+let animate = !reduce, flowTime = 0, driftPhase = 0, evolveTime = 0, t = 0, gust = 0;
+let last = performance.now(), lastY = scrollY;
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const tick = animate ? dt : 0;
+  t += tick;
+
+  const ease = 1 - Math.pow(0.0015, dt);
+  ptr.x += (ptr.tx - ptr.x) * ease;
+  ptr.y += (ptr.ty - ptr.y) * ease;
+
+  const dy = scrollY - lastY; lastY = scrollY;
+  gust += Math.min(4, Math.abs(dy) / 40) * k.gust;
+  gust *= Math.pow(0.04, dt);
+  flowTime += tick * AIR.speed * (1 + gust * GUST);
+  driftPhase += tick / AIR.cycle * (1 + gust * GUST);
+  evolveTime += tick * AIR.evolveSpeed;
+
+  // the flight (reduced motion: no flight, only the dissolve)
+  const p = progress();
+  const e = reduce ? 0 : smooth(0, DIVE.flyTo, p);
+  const L = Math.log(DIVE.zoom) * e;
+
+  // dawn: scrolling during the sunrise speeds it up, so the flight never starts at night
+  dawnT += dt * (p > 0.01 ? 4 : 1);
+  // one timeline 0..1 (the Dawn slider scrubs it)
+  const tl = scrub ?? Math.min(1, Math.max(0, dawnT / TOTAL));
+  const dawn = smooth(0, 1, tl);
+  // 1 = overexposed, 0 = the final picture (the white variant runs linear in time, so the first cells come right after the white)
+  // v1.44 easing (Michał: the figures seemed to stall the reveal): the fade-in eases in and the development eases out,
+  // so the motion never stops where they meet (two ease-in-outs back to back made a still point there)
+  const dev = EXPOSE.white ? tl : 1 - Math.pow(1 - tl, EXPOSE.ease);
+  const expo = EXPOSE.on && !reduce ? Math.pow(1 - (EXPOSE.white ? tl : dev), EXPOSE.curve) : 0;
+  const fin = Math.min(1, Math.max(0, 1 + dawnT / EXPOSE.fadeIn));
+  const pre = EXPOSE.on && !EXPOSE.white && !reduce && scrub === null ? fin * fin : 1;   // the first frame fades in over the colour
+  canvas.style.opacity = pre; document.documentElement.style.setProperty("--pre", pre.toFixed(3));
+  const lift = EXPOSE.on && !EXPOSE.white && !reduce ? Math.max(0, 1 - dev / EXPOSE.liftOut) : 0;   // linear in the same eased time
+  document.documentElement.style.setProperty("--ui", smooth(REVEAL.at, 0.95, dawn).toFixed(3));
+  // v1.46d (Michał): the frame and the logo bar are one shape and close in together, as the first step of the
+  // reveal clock (FRAME_T, FRAME_DUR, ease-out close to the reveal's curve); they open out with the first scroll
+  const fOut = 1 - smooth(0, FRAME_OUT, progress());
+  const ft = reduce ? 1 : revealT0 ? Math.min(1, Math.max(0, ((now - revealT0) / 1000 - FRAME_T) / FRAME_DUR)) : 0;
+  const fk = (1 - Math.pow(1 - ft, 4)) * fOut, bk = fk;
+  document.documentElement.style.setProperty("--fk", fk.toFixed(4));
+  document.documentElement.style.setProperty("--bk", bk.toFixed(4));
+  document.documentElement.style.setProperty("--leave", smooth(0.005, 0.07, p).toFixed(3));
+  document.documentElement.style.setProperty("--p", p.toFixed(3));
+  // the quote: in around the second scroll, out before the dissolve
+  // v1.49: the strip arrives on the hero's reveal clock once the scroll reaches it (and resets above it); it leaves with the scroll
+  const gone = smooth(QUOTE.out[0], QUOTE.out[1], p);
+  document.documentElement.style.setProperty("--gone", gone.toFixed(3));
+  proofCue(p);
+  const calm = smooth(DIVE.proofWashAt[0], DIVE.proofWashAt[1], p) * (1 - gone);
+  // v1.43e: the nav turns ink together with the proof strip's first line, and stays ink into the light section
+  document.documentElement.classList.toggle("nav-dark", p > QUOTE.in[0] + (QUOTE.in[1] - QUOTE.in[0]) * 0.3);
+  document.documentElement.classList.toggle("nav-compact", scrollY > 8);
+  if (!revealT0 && dawn > REVEAL.at) startReveal(now);
+  else if (revealT0 && dawn < REVEAL.at - 0.05) resetReveal();
+  if (revealT0 && !h1Done) h1Done = h1Step(now);
+  const m = animate ? 1 : 0;
+
+  // wind on hover (only before the flight starts)
+  const [ix, iy] = toImage(hov.sx, hov.sy);
+  const onCloud = hov.sx >= 0 && p < 0.03 && dawn > 0.9 && Math.hypot((ix - MOTION.coreX) / (MOTION.coreRX * 1.2), (iy - MOTION.coreY) / (MOTION.coreRY * 1.6)) < 1;
+  hov.held = onCloud ? hov.held + dt : 0;
+  const want = hov.held > WHIRL.delay ? 1 : 0;
+  hov.amt += (want - hov.amt) * (1 - Math.exp(-dt * (want > hov.amt ? WHIRL.rise : WHIRL.fall)));
+  if (onCloud) { const f = 1 - Math.exp(-dt * WHIRL.follow); hov.x += (ix - hov.x) * f; hov.y += (iy - hov.y) * f; }
+  hov.time += dt * WHIRL.speed * (0.4 + hov.amt);
+  const whirlAmt = reduce ? 0 : hov.amt * hov.amt * (3 - 2 * hov.amt) * WHIRL.strength;
+
+  d.set({
+    // never quite 0, so the palette (built at the start strength) does not rebuild mid-flight
+    zenith: ZENITH.strength * (1 - smooth(0, 0.3, p)) * (1 - expo) + 1e-4,   // v1.44: the dark zenith comes with the picture zenithColor: ZENITH.color, zenithSize: ZENITH.size,
+    whirl: whirlAmt * m, whirlMode: 1, whirlX: hov.x, whirlY: hov.y, whirlR: WHIRL.radius, whirlTime: hov.time,
+    diveLog: L, diveTX: DIVE.target[0], diveTY: DIVE.target[1], ...DIVE.planes,
+    mist: reduce ? 0 : 1, mistProtect: true,   // the figures are never touched by the wind-driven mist
+    pixel: LOOK.pixel * Math.exp(L * DIVE.cellGrow) * (1 + (PROOF.cells - 1) * calm),
+    spread: LOOK.spread + (PROOF.spread - LOOK.spread) * calm,
+    dawn: EXPOSE.on ? 1 : dawn, dawnBuild: true, dawnBand: DAWN.band, nightTop: DAWN.black,
+    sunX: (placeSun(), sunPos[0]), sunY: sunPos[1],
+    amount: LOOK.amount + DIVE.amountGain * e,
+    blur: Math.max(DIVE.blur * smooth(0, 0.6, e), EXPOSE.blur * expo),
+    washAll: Math.max(EXPOSE.wash * expo, DIVE.proofWash * smooth(DIVE.proofWashAt[0], DIVE.proofWashAt[1], p), DIVE.lighten * smooth(0.45, DIVE.dissolveTo, p)),
+    dissolve: smooth(DIVE.dissolveFrom, DIVE.dissolveTo, p),
+    develop: expo <= 0 || !EXPOSE.cells ? 0 : EXPOSE.white
+      ? Math.pow(Math.min(1, Math.max(0, (expo - 0.12) / 0.88)), EXPOSE.pace)
+      : smooth(EXPOSE.build[0], EXPOSE.build[1], expo),
+    liftShadows: EXPOSE.lift[0] * lift, liftBlacks: EXPOSE.lift[1] * lift,
+    developChaos: EXPOSE.chaos, developColor: EXPOSE.white ? EXPOSE.paper : LOOK.topColor,
+    bottomStrength: LOOK.bottomStrength * (1 - smooth(0, 0.3, p)),
+    layerOffsetX: ptr.x * CURSOR.x * k.cursor * m + Math.cos(t * 0.33) * BOB.x * m,
+    layerOffsetY: ptr.y * CURSOR.y * k.cursor * m + Math.sin(t * 0.5) * BOB.y * m,
+    parallaxX: -ptr.x * CURSOR.parallaxX * k.cursor * m,
+    parallaxY: -ptr.y * CURSOR.parallaxY * k.cursor * m,
+    flowAmp: AIR.amp * k.air * m, flowTime,
+    driftAmount: AIR.drift * k.air * m, driftPhase,
+    evolveTime,
+    horizonEvolve: AIR.evolveHorizon * k.evolve * m,
+    layerEvolve: AIR.evolveCloud * k.evolve * m,
+    coreEvolve: AIR.coreEvolve * k.evolve * m,
+    coreShade: AIR.coreShade * k.evolve * m,
+  });
+  requestAnimationFrame(frame);
+}
+
+
+requestAnimationFrame(frame);
+
+// ---- Mega menu: open on hover (with a short grace period) and on click/Enter; Escape, the scrim and outside clicks close
+const ddBtns = [...document.querySelectorAll("[data-dd]")];
+let openBtn = null, closeT = 0;
+// v1.43: one shell; its height follows the open panel, and switching panels slides the content in the direction moved
+const shell = document.querySelector(".mega");
+const order = (btn) => ddBtns.indexOf(btn);
+function fitShell() { if (openBtn) shell.style.setProperty("--mh", document.getElementById(openBtn.dataset.dd).offsetHeight + "px"); }
+function openDd(btn) {
+  clearTimeout(closeT);
+  if (openBtn === btn) return;
+  const next = document.getElementById(btn.dataset.dd);
+  if (openBtn) {
+    const prev = document.getElementById(openBtn.dataset.dd), dir = Math.sign(order(btn) - order(openBtn));
+    prev.style.setProperty("--dir", -dir); prev.classList.remove("on"); openBtn.setAttribute("aria-expanded", "false");
+    next.style.setProperty("--dir", dir);
+  } else next.style.setProperty("--dir", 0);
+  const fresh = !openBtn;
+  next.getBoundingClientRect();                       // commit the start position before it slides in
+  next.classList.add("on"); btn.setAttribute("aria-expanded", "true"); openBtn = btn;
+  if (fresh) { shell.classList.add("instant"); fitShell(); shell.getBoundingClientRect(); shell.classList.remove("instant"); }
+  else fitShell();
+  shell.classList.add("open");
+  document.documentElement.classList.add("mega-open");
+}
+function closeDd(now) {
+  const run = () => {
+    if (!openBtn) return;
+    const p = document.getElementById(openBtn.dataset.dd); p.style.setProperty("--dir", 0); p.classList.remove("on");
+    openBtn.setAttribute("aria-expanded", "false"); openBtn = null;
+    shell.classList.remove("open");
+    document.documentElement.classList.remove("mega-open");
+  };
+  clearTimeout(closeT); now ? run() : (closeT = setTimeout(run, 180));
+}
+addEventListener("resize", fitShell);
+for (const btn of ddBtns) {
+  const panel = document.getElementById(btn.dataset.dd);
+  btn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") openDd(btn); });
+  btn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") closeDd(); });
+  panel.addEventListener("pointerenter", () => clearTimeout(closeT));
+  panel.addEventListener("pointerleave", (e) => { if (!e.relatedTarget || !e.relatedTarget.closest("[data-dd]")) closeDd(); });
+  btn.addEventListener("click", () => (openBtn === btn ? closeDd(true) : openDd(btn)));
+}
+document.querySelectorAll(".nav .logo, .nav .links a, .nav .cta").forEach((el) => el.addEventListener("pointerenter", () => closeDd()));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && openBtn) { const b = openBtn; closeDd(true); b.focus(); } });
+addEventListener("pointerdown", (e) => { if (openBtn && !e.target.closest(".mm, [data-dd]")) closeDd(true); });
+new ResizeObserver(() => d.render()).observe(canvas);
+</script>
+</body>
+</html>
