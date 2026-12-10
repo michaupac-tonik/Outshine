@@ -29,3 +29,7 @@ Shell 1377 x 407 with Services open; card 318 x 343; rows 77px high. Card pictur
 ## v1.52c · No hover tint
 
 A hovered row no longer gets a background: only the grey chevron comes in from behind the text (and on keyboard focus). The row transition on background is removed with it.
+
+## v1.52d · "Read the case study" is the tertiary button
+
+The link in the client-result card is now section 3's tertiary button (STYLE-RULES 4): no outline or fill, the label underlined at rest with the underline running out to the right on hover, a black 22px circle with the white chevron (the chevron flies through on hover, as in every button). The rising disc is not applied to it (`discButton` skips `.btn-tertiary`).
