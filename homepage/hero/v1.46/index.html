@@ -316,8 +316,16 @@
   .partners span { color: rgba(33, 33, 33, .6); }
   .partners i { font-style: normal; }
   @media (max-width: 1400px) { .partners .long { display: none; } }   /* "Microsoft Elite Partner" where the bar is short */
-  .logos { flex: none; display: flex; align-items: center; gap: clamp(18px, 1.9vw, 34px);
-           margin: 0; padding: 0; list-style: none; }
+  /* v1.46f (Michał): only the client logos crawl, slowly and without end; the partner status stands still.
+     The row is repeated (copies hidden from assistive tech), the track moves by one set's width per loop, and the
+     ends fade so logos slide in and out softly. Hover slows it right down; reduced motion stands it still. */
+  .crawl { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; overflow: hidden;
+           --fade: 48px; margin-left: calc(-1 * var(--fade));   /* the fade sits outside the margin, so the row starts on it */
+           -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - 2 * var(--fade)), transparent);
+                   mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - 2 * var(--fade)), transparent); }
+  .crawl .track { display: flex; flex: none; padding-left: var(--fade); will-change: transform; }
+  .logos { --gap: clamp(28px, 2.4vw, 44px); flex: none; display: flex; align-items: center; gap: var(--gap);
+           margin: 0; padding: 0 var(--gap) 0 0; list-style: none; }
   .logos img { display: block; width: auto; opacity: .72; filter: brightness(0) invert(13%); transition: opacity .25s; }   /* the white logo files, in ink (#212121, not black) */
   .logos li:hover img { opacity: 1; }
   /* ---- 02 Proof strip during the flight (v1.43e, Michał: use this moment for the structure's proof strip, v3.11).
@@ -397,7 +405,7 @@
       </div>
       </div>
       <div class="foot">
-        <ul class="logos" aria-label="Clients"><li><img src="img/clients/splunk.png" alt="Splunk" style="height:19.2px" width="65" height="20"></li><li><img src="img/clients/karbon.png" alt="Karbon" style="height:21.4px" width="65" height="21"></li><li><img src="img/clients/leandata.png" alt="LeanData" style="height:16.9px" width="78" height="17"></li><li><img src="img/clients/ansarada.png" alt="Ansarada" style="height:10.4px" width="91" height="10"></li><li><img src="img/clients/twilio.png" alt="Twilio" style="height:17.7px" width="56" height="18"></li><li><img src="img/clients/dscout.png" alt="dscout" style="height:13.9px" width="73" height="14"></li><li><img src="img/clients/postman.png" alt="Postman" style="height:22.1px" width="25" height="22"></li><li><img src="img/clients/redis.png" alt="Redis" style="height:16.5px" width="54" height="16"></li></ul>
+        <div class="crawl"><div class="track"><ul class="logos" aria-label="Clients"><li><img src="img/clients/splunk.png" alt="Splunk" style="height:19.2px" width="65" height="20"></li><li><img src="img/clients/karbon.png" alt="Karbon" style="height:21.4px" width="65" height="21"></li><li><img src="img/clients/leandata.png" alt="LeanData" style="height:16.9px" width="78" height="17"></li><li><img src="img/clients/ansarada.png" alt="Ansarada" style="height:10.4px" width="91" height="10"></li><li><img src="img/clients/tines.png" alt="Tines" style="height:20.0px" width="65" height="20"></li><li><img src="img/clients/twilio.png" alt="Twilio" style="height:17.7px" width="56" height="18"></li><li><img src="img/clients/dscout.png" alt="dscout" style="height:13.9px" width="73" height="14"></li><li><img src="img/clients/clearbit.png" alt="Clearbit" style="height:21.5px" width="80" height="22"></li><li><img src="img/clients/postman.png" alt="Postman" style="height:22.1px" width="25" height="22"></li><li><img src="img/clients/heap.png" alt="Heap" style="height:22.7px" width="57" height="23"></li><li><img src="img/clients/redis.png" alt="Redis" style="height:16.5px" width="54" height="16"></li></ul></div></div>
         <ul class="partners" aria-label="Partner status"><li>Google <span>Premier Partner</span></li><li>Microsoft<i class="long"> Advertising</i> <span>Elite Partner</span></li><li>Meta <span>Business Partner</span></li></ul>
       </div>
     </div>
@@ -747,6 +755,25 @@ const step = (els, t0, gap, kind) => [...els].forEach((el, i) => { el.classList.
 step(document.querySelectorAll(".links > *"), 0.2, 0.07, "top");
 step([document.querySelector(".nav .cta")], 0.5, 0, "top");
 step(document.querySelectorAll("h1 .w"), 0.35, 0.08, "bottom");   // all three lines word by word; their letters develop as they rise
+// v1.46f: the crawl. Three sets of the client logos; the copies share the reveal, staggered on from the first
+const crawlTrack = document.querySelector(".crawl .track"), crawlSet = crawlTrack.querySelector(".logos");
+for (let i = 0; i < 2; i++) {
+  const c = crawlSet.cloneNode(true); c.setAttribute("aria-hidden", "true"); c.removeAttribute("aria-label");
+  c.querySelectorAll("img").forEach((im) => (im.alt = "")); crawlTrack.append(c);
+}
+const CRAWL = { speed: 22, hover: 0.2 };   // px/s, and the playback rate under the pointer
+let crawlAnim = null;
+function startCrawl() {
+  crawlAnim?.cancel(); crawlAnim = null;
+  if (reduce) return;
+  const w = crawlSet.getBoundingClientRect().width;
+  crawlAnim = crawlTrack.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-w}px)` }],
+                                 { duration: (w / CRAWL.speed) * 1000, iterations: Infinity });
+}
+if (document.readyState === "complete") startCrawl(); else addEventListener("load", startCrawl);
+addEventListener("resize", startCrawl);
+crawlTrack.addEventListener("pointerenter", () => crawlAnim?.updatePlaybackRate(CRAWL.hover));
+crawlTrack.addEventListener("pointerleave", () => crawlAnim?.updatePlaybackRate(1));
 step(document.querySelectorAll(".logos li"), 0.45, 0.04, "bottom");
 step(document.querySelectorAll(".partners li"), 0.65, 0.06, "bottom");
 step(document.querySelectorAll(".lede > p"), 1.0, 0.12, "bottom");

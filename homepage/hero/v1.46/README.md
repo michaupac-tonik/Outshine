@@ -74,3 +74,18 @@ Built on v1.43 (v1.45 state), after Michał's sketch of 2026-12-10: get the most
   - 1px high (was 2px).
   - The full width of the viewport, edge to edge (it was on the page margins).
 - It fades out while a mega-menu tab is open, and comes back when the menu closes.
+
+## v1.46f · The client logos crawl
+
+- Only the client logos move, in a slow, endless crawl to the left (about 20px/s, `CRAWL.speed`). The partner status stays still.
+- **How it works:**
+  - The logo row is repeated three times, and the copies are hidden from assistive tech.
+  - The track moves one set's width per loop, so the seam never shows.
+  - Both ends fade over 48px. The left fade sits outside the page margin, so at rest the row still starts on the margin.
+- **Interaction:** hover slows the crawl to 20%. With reduced motion the row stands still.
+- **11 client logos** (was 8). Added Tines, Clearbit and Heap, the three in today's "Trusted by industry leaders" strip on outshine.com that we did not have.
+  - Downloaded with Michał's go-ahead on 2026-12-10 (Webflow CDN, 1200×700 originals).
+  - Processed as in v1.20: white PNGs, 120px high, alpha from the ink.
+  - The grey wordmarks of Tines and Clearbit got their ink strengthened (×1.8 and ×1.7), so they read like the others.
+  - Sizing is optical, as in v1.20. Clearbit is set 15% larger (21.5px), because its large icon makes the small wordmark look smaller.
+  - Order: Splunk, Karbon, LeanData, Ansarada, Tines, Twilio, dscout, Clearbit, Postman, Heap, Redis.
