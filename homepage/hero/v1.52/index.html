@@ -154,6 +154,9 @@
     padding: 0 16px; border-radius: 999px; background: rgba(248, 246, 240, 0); transition: background-color .45s var(--mm-ease); }
   .links a:hover, .links button:hover, .links button[aria-expanded="true"] { background: rgba(248, 246, 240, .14); }
   html.nav-dark .links a:hover, html.nav-dark .links button:hover { background: rgba(33, 33, 33, .06); }
+  /* v1.52 (Michał): with the menu open the shade sits behind the nav, so a translucent pill turned dark under the ink text.
+     While it is open the pills stay light (the cream of the card). */
+  html.mega-open .links a:hover, html.mega-open .links button:hover, html.mega-open .links button[aria-expanded="true"] { background: var(--cream); }
   /* v1.43b: a hairline under the nav on the page margins, like the one over the logos */
   /* v1.46e (Michał): no line under the nav in the hero. It comes in only after the first scroll, with the compact nav:
      1px, the full width of the viewport, and it fades out while a mega-menu tab is open. */
@@ -202,8 +205,8 @@
   .mega.open { opacity: 1; transform: none; visibility: visible;
                transition: height var(--mm-t) var(--mm-ease), opacity .35s ease, transform var(--mm-t) var(--mm-ease), visibility 0s; }
   .mega.instant { transition: none; }
-  /* v1.52 (section 3's rules, STYLE-RULES.md): 8px spacing steps, one radius (8px) inside the card, no lines at all (rows are
-     banded and tinted on hover), and the hover chevron of 5.5: small, grey, coming from behind the text. */
+  /* v1.52 (section 3's rules, STYLE-RULES.md): 8px spacing steps, one radius (8px) for the card inside, the hairline of section 3
+     (1px .14) between rows, and the hover chevron of 5.5: small, grey, coming from behind the text. */
   .mm { position: absolute; left: 0; right: 0; top: 0;
         padding: 32px 24px 32px;
         display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: start;
@@ -213,12 +216,11 @@
             transition: opacity .22s ease, transform .22s ease; }
   .mm.on > * { opacity: 1; transform: none;
                transition: opacity .45s ease calc(.08s + var(--i, 0) * .05s), transform var(--mm-t) var(--mm-ease) calc(.04s + var(--i, 0) * .05s); }
-  .mm h3 { margin: 0 0 16px; font: var(--t-s); color: #8a8178; }
-  .mm ul { margin: 0 -16px; padding: 0; list-style: none; }
+  .mm h3 { margin: 0 0 16px; font: 400 22px/1.2 "R10", Georgia, serif; letter-spacing: -.005em; color: var(--ink-2); }   /* v1.52: Redaction, as the voice face */
+  .mm ul { margin: 0 -16px; padding: 0; list-style: none; border-top: 1px solid rgba(33, 33, 33, .14); }
   .mm a { color: inherit; text-decoration: none; }
-  .mm .row { position: relative; display: block; padding: 16px 48px 16px 16px; border-radius: 8px; background: transparent;
+  .mm .row { position: relative; display: block; padding: 16px 48px 16px 16px; border-bottom: 1px solid rgba(33, 33, 33, .14); background: transparent;
              transition: background-color .45s var(--mm-ease); }
-  .mm li:nth-child(odd) .row { background: rgba(33, 33, 33, .03); }             /* banded, not ruled */
   .mm .t { display: block; font: var(--t-s); letter-spacing: -.005em; text-wrap: balance; }
   .mm .d { display: block; margin-top: 4px; font: var(--t-s); color: #6f665d; text-wrap: balance; }
   .mm .row::after {                                  /* the hover chevron: small, grey, fades in from behind the text */
@@ -232,7 +234,7 @@
                  background: #efe9dd; border-radius: 8px; padding: 24px; }
   .mm .feature canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
   .mm .feature > :not(canvas) { position: relative; z-index: 1; }
-  .mm .feature h3 { margin-bottom: 24px; color: var(--ink-2, #333); }
+  .mm .feature h3 { margin-bottom: 24px; }
   .mm .feature .n { display: block; font: var(--t-l); letter-spacing: -.01em; text-wrap: balance; }
   .mm .feature .note { margin: 8px 0 0; font: var(--t-s); color: var(--ink-2, #333); }
   .mm .feature .more { align-self: flex-start; margin-top: 24px; font: var(--t-s); border-bottom: 1px solid var(--ink); padding-bottom: 2px;
@@ -1092,7 +1094,7 @@ new ResizeObserver(() => d.render()).observe(canvas);
 // washed toward cream so the ink type holds). Drawn once and again on resize; no motion.
 {
   const cv = document.getElementById("mmPic");
-  const card = createDither(cv, { ...DEFAULTS, ...LOOK, pixel: 2, focusX: 0.56, focusY: 0.40, zoom: 2.4, topStrength: 0, bottomStrength: 0, washAll: 0.5 });
+  const card = createDither(cv, { ...DEFAULTS, ...LOOK, pixel: 2, focusX: 0.66, focusY: 0.74, zoom: 2.4, topStrength: 0, bottomStrength: 0, washAll: 0.5 });
   await card.setImage(PICTURE);
   new ResizeObserver(() => card.render()).observe(cv);
 }
