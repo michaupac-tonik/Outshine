@@ -25,3 +25,7 @@ Shell 1377 x 407 with Services open; card 318 x 343; rows 77px high. Card pictur
 - **Lines are back** instead of banded blocks: a 1px hairline (`rgba(33,33,33,.14)`, section 3's) between rows and above each list. The hover tint stays; the banding is gone. Rows have no radius any more; the card keeps 8px.
 - **List headings** (Channels, Foundation, Company, Trust, ...) are in Redaction 22px, ink-2 (were Hanken 14, grey). A trial of Redaction as the voice face.
 - **Nav pills with the menu open:** a hovered or open tab stays light (cream). Before, the translucent light pill sat over the dark shade and read as dark under the ink text.
+
+## v1.52c · No hover tint
+
+A hovered row no longer gets a background: only the grey chevron comes in from behind the text (and on keyboard focus). The row transition on background is removed with it.
