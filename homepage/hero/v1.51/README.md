@@ -26,3 +26,9 @@ v1.50d (hero, section 2) unchanged, with section 03 "Our clients" in place of th
 
 - **Lower section, clear of the nav:** the view follows its content instead of the viewport's height (662px at 1440x900, was 836), the gap under the headline is `clamp(40px, 6vh, 64px)` (was 9vh up to 104px). Its top is `--ctop` = 96px, so the headline starts 50px under the nav's bottom edge (46px) both before and while it is pinned. If a viewport is lower than the section, the section simply runs on and scrolls; nothing is squeezed to fit.
 - **"be at our best." no longer stays when scrolling back:** the letters built from pixels had their own `visibility: visible`, which overrode the hidden section. Now they are hidden with it, and scrolling back above the section resets the reveal (letters, rising elements, bridge), so it plays again on the way down. Measured: back at 1000px, `done` letters 0 and hidden; down again, 12 of 12 built.
+
+## v1.51c
+
+- **Nav band:** over the section the nav gets a band of the page's cream (`rgba(244, 241, 238, .8)`) with a 16px blur (`.navband`, a sibling of the nav at z-index 4, on while the section is shown), so content scrolling under it is hidden. It is a sibling, not a pseudo-element of the nav: a blurred layer inside the nav hid the nav's own links in Chrome.
+- **Soft fade when scrolling back:** below the section's start it fades out over .6s (opacity), then is hidden; the reveal is reset only after the fade (750ms), so nothing vanishes mid-fade, and it plays again on the way down. Measured: opacity 1, .56, .05, 0 at 0, 220, 500, 760ms.
+- **Appears earlier:** the section now starts at scroll 146vh (1314px at 1440x900), after section 2's numbers and quote have faded (their opacity is .01 at 1300px), instead of 160vh. Measured: on at 1320px, section 2's content 0.01.

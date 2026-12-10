@@ -361,13 +361,23 @@
 </style>
 <style>
   /* ===== Section 03 · Our clients (from clients/v1, nested under #clients so nothing leaks into the hero) ===== */
+  /* v1.51b (Michał): over the section the nav is a band of the page's own colour, translucent and blurred, so the content that scrolls
+     under it is hidden behind it. It spans the viewport's width and reaches the hairline's line; on from the moment the section is shown. */
+  /* a sibling of the nav, not a pseudo-element: a blurred layer inside the nav hid the nav's own links in Chrome */
+  .navband { position: fixed; z-index: 4; left: 0; right: 0; top: 0; height: calc(var(--frame) + 2 * var(--nav-y) + var(--nav-h)); pointer-events: none;
+             background: rgba(244, 241, 238, .8); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+             opacity: 0; transition: opacity .4s var(--mm-ease), height .5s var(--mm-ease); }
+  html.nav-solid .navband { opacity: 1; }
   /* v1.51 (Michał: the section does not slide in; it stands in the viewport and only its elements are revealed).
-     The section is placed so that its top meets the viewport's top at scroll 158vh, just after section 2's content has gone (zero at about
-     154vh). Until then it is hidden (visibility), so it never moves in from below; from then on it is a normal section that scrolls on.
+     The section is placed so that its top meets the viewport's top at scroll 146vh (1314px at 1440x900), just after section 2's numbers and quote have faded (opacity .01 at 1300px).
+     Until then it is hidden, so it never moves in from below; from then on it is a normal section that scrolls on.
      Its cream ground fades in under the elements (::before). It is as tall as the rest of the hero's track, so the page ends where it did.
      z-index 3: above the stage's own layers (1 to 2), below the nav, the menus and the scrim (4 to 7). */
-  #clients { --ctop: calc(var(--u8) + var(--u4)); position: relative; z-index: 3; margin-top: -162vh; min-height: 162vh; }
-  #clients:not(.on), #clients:not(.on) .frag .c { visibility: hidden; }
+  #clients { --ctop: calc(var(--u8) + var(--u4)); position: relative; z-index: 3; margin-top: -174vh; min-height: 174vh; }
+  /* scrolling back: a soft fade out (.6s), then hidden; the letters built from pixels have their own visibility, so they wait for the fade too */
+  #clients { opacity: 1; transition: opacity .6s ease; }
+  #clients:not(.on) { opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+  #clients:not(.on) .frag .c { visibility: hidden; transition: visibility 0s linear .6s; }
   /* the head, tabs and picture stand pinned in the viewport for 40vh of scroll while they are revealed, then scroll on to the bridge */
   #clients .pin { height: 140vh; }
   #clients .pin .view { position: sticky; top: var(--ctop); min-height: 0; }
@@ -573,6 +583,7 @@
 </style>
 </head>
 <body>
+<div class="navband" aria-hidden="true"></div>
 <nav class="nav" aria-label="Main">
   <a class="logo" href="/" aria-label="Outshine, home"><svg viewBox="0 0 391.556 48.8488" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 <path class="o" d="M50.6678 24.4207C50.6678 37.9125 39.3265 48.8488 25.3339 48.8488C11.3413 48.8488 0 37.9125 0 24.4207C0 10.9363 11.3413 0 25.3339 0C39.3265 0 50.6678 10.9363 50.6678 24.4207ZM25.3413 11.6065C18.2566 11.6065 12.5123 17.314 12.5123 24.3544C12.5123 31.3949 18.2566 37.1024 25.3413 37.1024C32.4259 37.1024 38.1702 31.3949 38.1702 24.3544C38.1702 17.314 32.4259 11.6065 25.3413 11.6065Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M66.3616 1.58337H78.1889V28.9572C78.1889 34.1713 81.7976 38.3985 86.2457 38.3985C90.6939 38.3985 94.3025 34.1713 94.3025 28.9572V1.58337H106.145V31.9178C106.145 41.256 97.2409 48.8267 86.2531 48.8267C75.2726 48.8267 66.3616 41.256 66.3616 31.9178V1.58337ZM196.618 6.04626L192.95 13.1972C189.717 11.7243 186.123 9.29401 182.478 10.9952C181.646 11.3782 180.916 11.9158 180.445 12.7185C179.797 13.8305 179.981 15.0457 180.762 16.0325C181.881 17.4539 184.046 18.0946 185.696 18.6469C192.928 21.0919 199.195 22.911 199.446 31.9693C199.541 35.2833 198.643 39.2013 196.654 41.8893C193.392 46.2712 188.008 48.7162 182.684 48.7162C177.19 48.7162 170.083 46.5658 165.871 43.0161L170.658 33.9946L174.016 35.9535C176.601 37.5222 179.959 38.9435 183.052 38.2512C186.867 37.4043 188.634 33.0961 185.011 30.6658C182.765 29.1561 179.804 28.7363 177.271 27.8967C171.895 26.1219 168.426 23.5664 167.771 17.6674C167.565 15.8484 167.528 14.1693 167.881 12.365C168.684 8.20406 171.217 4.66173 174.9 2.55548C179.885 0.110468 186.521 0.110468 191.816 1.81167C192.884 2.17253 196.64 3.2993 197.045 4.30824C197.266 4.86057 196.868 5.56757 196.618 6.04626ZM121.647 1.58337H153.13V11.7096H143.188V47.2433H131.405V11.7096H121.647V1.58337ZM215.176 1.58337H226.959V19.2582H244.082V1.58337H256.049V47.2433H244.082V28.4638H226.959V47.2433H215.176V1.58337ZM273.356 1.58337H285.213V47.2433H273.356V1.58337ZM302.63 1.58337H314.597L336.322 29.5685V1.58337H348.105V47.2433H336.322L314.597 19.2582V47.2433H302.63V1.58337ZM365.596 1.58337H391.556V11.7096H377.446V19.2582H390.82V29.5685H377.446V37.0729H391.556V47.2433H365.596V1.58337Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>
@@ -1505,12 +1516,15 @@ function startHead() {
   root.querySelectorAll(".tab").forEach((t, i) => at(t, .75 + i * .09));
 }
 // the section is placed in the viewport (see the CSS) and shows when its top reaches the viewport's top; the head's reveal starts a beat later
-let headStarted = false;
+let headStarted = false, resetTimer = null;
 const syncOn = () => {
   const on = root.getBoundingClientRect().top <= 2;
   root.classList.toggle("on", on);
+  document.documentElement.classList.toggle("nav-solid", on);
   if (on && !headStarted) { headStarted = true; timers.push(setTimeout(startHead, 250)); }
-  if (!on && headStarted) reset();   // scrolling back above the section: everything leaves, and plays again on the way down
+  // scrolling back above the section: it fades out, and only then is the reveal reset (it plays again on the way down)
+  if (!on && headStarted && !resetTimer) resetTimer = setTimeout(() => { resetTimer = null; if (!root.classList.contains("on")) reset(); }, 750);
+  if (on && resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
 };
 // back to the state before the reveal: letters built from pixels are removed, rising elements go back down
 function reset() {
