@@ -5,22 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outshine Hero v1.43 · A calmer proof strip</title>
 <script>{ const d = new URLSearchParams(location.search).get("dawn"); if (d !== "night") document.documentElement.classList.add("expose"); if (d === "white") document.documentElement.classList.add("white"); }</script>
-<link rel="preload" href="../v1/fonts/Redaction_100-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../v1/fonts/Redaction_70-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../v1/fonts/Redaction_50-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../v1/fonts/Redaction_35-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../v1/fonts/Redaction_20-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../v1/fonts/Redaction-Regular.woff2" as="font" type="font/woff2" crossorigin>
 
 <style>
-  @font-face { font-family: "R100"; src: url(../v1/fonts/Redaction_100-Regular.woff2) format("woff2"); font-display: block; }
-  @font-face { font-family: "R70";  src: url(../v1/fonts/Redaction_70-Regular.woff2) format("woff2");  font-display: block; }
-  @font-face { font-family: "R50";  src: url(../v1/fonts/Redaction_50-Regular.woff2) format("woff2");  font-display: block; }
-  @font-face { font-family: "R35";  src: url(../v1/fonts/Redaction_35-Regular.woff2) format("woff2");  font-display: block; }
-  @font-face { font-family: "R20";  src: url(../v1/fonts/Redaction_20-Regular.woff2) format("woff2");  font-display: block; }
   @font-face { font-family: "R10";  src: url(../v1/fonts/Redaction_10-Regular.woff2) format("woff2");  font-display: block; }
-  @font-face { font-family: "Redaction"; src: url(../v1/fonts/Redaction-Regular.woff2) format("woff2"); font-weight: 400; font-display: block; }
   @font-face { font-family: "Hanken"; src: url(../v1/fonts/HankenGrotesk-VariableFont_wght.ttf) format("truetype"); font-weight: 100 900; }
   * { box-sizing: border-box; margin: 0; }
   /* v1.33: greyscale antialiasing, so light type on the dark frame does not read a weight heavier than it is */
@@ -34,10 +22,10 @@
   .hero { position: relative; height: 320vh; }
   /* v1.44: the page opens clean white (the developing reveal); ?dawn=night keeps the black of the v1.43 dawn */
   html.expose .stage { background: #f6ede4; }   /* v1.44 step 1: a clean colour (Michał) */
-  html.expose:not(.white) .stage canvas { opacity: 0; }   /* JS fades it in; no flash before the first frame */
+  html.expose:not(.white) .stage #bg { opacity: 0; }   /* JS fades it in; no flash before the first frame */
   html.white, html.white .stage { background: #fff; }   /* ?dawn=white: the variant that opens on pure white */
   .stage { background: #0a0a0a; position: sticky; top: 0; height: 100vh; min-height: 640px; overflow: hidden; }
-  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage #bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   /* v1.31: a gentle shade over the frame for contrast under the white type, deepest behind the opening and the
      proof bar; the palette stays light. It lifts as the opening leaves, so the flight and the quote stay bright. */
   .stage::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -253,11 +241,13 @@
      so the indent follows the words at every size instead of a viewport value. */
   /* v1.44 (client feedback: no serif + sans mix): the whole H1 is Redaction 10, flush left with the lede, no indent. */
   h1 .l2 { display: block; margin: 0; }
-  .h1 .c { display: inline-block; }
-  h1 .w, #h1serif > span { display: inline-block; }   /* v1.43f: words can slide (a transform needs a box) */
-  /* v1.42: each letter keeps the width of its final Regular cut (set in em by JS), so the line and the block
-     under it stay still while the letters step through the cuts. */
-  .h1 .c.fixed { text-align: center; }
+  h1 .w { display: inline-block; }   /* v1.43f: words can slide (a transform needs a box) */
+  /* v1.45: every letter develops from big pixels to the type, with one cut only (as the Redaction 100 → 10 cuts did
+     in v1.42). A letter is an inline span, so kerning and widths are exactly those of the plain text and nothing
+     moves; while it develops, its glyph is drawn pixelated on a canvas over it and the text itself is transparent. */
+  h1 .c { position: relative; }
+  h1 .c.px { color: transparent; }
+  h1 .c canvas { position: absolute; pointer-events: none; filter: drop-shadow(0 1px 14px rgba(30, 18, 8, .16)); }
 
   /* The lede: left-aligned on the H1's left edge, under the H1 (it follows the H1 down).
      "See results" closes the description as a link, so it belongs to the sentence instead of standing apart. */
@@ -265,12 +255,16 @@
   /* v1.30: the lede is set left (ragged right) in a column centred on the page; the button follows its left edge */
   /* v1.33: the lede's two paragraphs are two blocks of about the same width. The column is narrow enough that
      balanced wrapping gives the first 2 lines and the second 3, both near the same measure; JS fine-tunes it. */
-  .lede { margin-top: clamp(28px, 4.5vh, 44px); width: var(--lede-w, 29em); font-size: 14px;
+  /* v1.45 (Michał): the block's spacing measured on the ink, on the 8px rhythm. The H1's last line has no
+     descenders, so its baseline is its visual bottom: H1 baseline → lede cap height = 40px (was about 54px at 1440×900),
+     lede last baseline → button = 32px (was about 29px). The margins below are those gaps minus the type's own
+     space under the baseline and above the cap height. */
+  .lede { margin-top: 26px; width: var(--lede-w, 29em); font-size: 14px;
           display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
   .lede p { margin: 0; font: var(--t-s); }   /* v1.43g (Michał): body text 14px, one size fewer in the hero */
   .lede p.set { white-space: nowrap; }   /* v1.36 (Michał): breaks set by hand after "display" and "and"; they override balance */
   .lede p + p { margin-top: 6px; }                                     /* a line break, not an empty line */
-  .lede .btn { margin-top: 24px; }
+  .lede .btn { margin-top: 27px; }
 
   /* The bottom of the frame: proof only. A hairline, then one quiet row on the nav margins:
      the client logos over the left, the three results on the right. */
@@ -636,29 +630,62 @@ function toImage(sx, sy) {   // screen 0..1 → image UV, as coverUV in the shad
   return [(1 - sc[0]) * LOOK.focusX + sx * sc[0], (1 - sc[1]) * LOOK.focusY + sy * sc[1]];
 }
 
-// H1: the Redaction line develops with the light, each letter stepping from Redaction 100 to Regular (as in v1)
-const CUTS = ["R100", "R70", "R50", "R35", "R20", "R10"];
-const serif = document.getElementById("h1serif");
-const letters = [];
-serif.textContent.split(" ").forEach((word, wi, arr) => {
-  const w = document.createElement("span"); w.style.whiteSpace = "nowrap";
-  [...word].forEach((ch) => { const c = document.createElement("span"); c.className = "c"; c.textContent = ch; c.style.fontFamily = reduce ? "R10" : CUTS[0]; w.appendChild(c); letters.push(c); });
-  if (wi === 0) serif.textContent = "";
-  serif.appendChild(w); if (wi < arr.length - 1) serif.appendChild(document.createTextNode(" "));
-});
-// v1.42: the cuts differ in width (the line ran 373–383px at 1440), so the line and the lede centred under it
-// jittered. Each letter is measured once in the final Regular and keeps that width (in em, so it scales).
-function fixLetters() {
-  const px = parseFloat(getComputedStyle(serif).fontSize);
-  letters.forEach((c) => { c.style.width = ""; c.style.fontFamily = "R10"; });
-  const w = letters.map((c) => c.getBoundingClientRect().width / px);
-  letters.forEach((c, i) => { c.style.width = w[i].toFixed(4) + "em"; c.classList.add("fixed"); c.style.fontFamily = (reduce || h1Done) ? "R10" : CUTS[plan ? plan[i].step : 0]; });
+// v1.45 (Michał): every H1 line develops like the Redaction 100 → 70 → 50 → 35 → 20 → 10 cuts did, but with one
+// cut only: each letter is rendered from Redaction 10 at a coarse pixel grid (hard-edged blocks), then finer grids,
+// then the type itself. The canvas sits over the letter; the letter's box never changes, so nothing jumps.
+const PIX = {
+  grids: [100, 70, 50, 35, 20],   // the old cut names: pixel size = font size × grid / scale
+  scale: 1200,                    // Michał: a little smaller blocks (was 900): 65px type → 5.4, 3.8, 2.7, 1.9, 1.1px
+  every: 85,                      // ms per step (as the cuts stepped)
+  stagger: 45, scatter: 520,      // ms between letters in a line, and the random scatter (as before)
+};
+let plan = [], h1Done = reduce;
+function drawPixel(q, k) {                     // k: 0..grids-1 = pixelated, grids.length = the type itself
+  const c = q.c;
+  if (k >= PIX.grids.length) { q.cv?.remove(); q.cv = null; c.classList.remove("px"); return; }
+  const cs = getComputedStyle(c), fs = parseFloat(cs.fontSize), dpr = devicePixelRatio || 1;
+  const box = c.getBoundingClientRect();
+  if (!q.cv) { q.cv = document.createElement("canvas"); c.appendChild(q.cv); c.classList.add("px"); }
+  // the canvas overhangs the letter's box: the glyph's ink rises above and falls below the tight line box
+  const padX = fs * 0.3, padY = fs * 0.35, W = box.width + 2 * padX, H = box.height + 2 * padY;
+  Object.assign(q.cv.style, { left: -padX + "px", top: -padY + "px", width: W + "px", height: H + "px" });
+  const px = Math.max(1, fs * PIX.grids[k] / PIX.scale);                    // one block, in CSS px
+  // v1.45 fix (Michał: the letters jumped): the block grid is centred on the glyph's ink, so every grid size samples
+  // the letter symmetrically around the same point; before, the grid hung from the canvas corner and the letter
+  // shifted by up to half a block from one step to the next
+  const ch = c.firstChild.textContent;
+  const g = (drawPixel.small || (drawPixel.small = document.createElement("canvas"))).getContext("2d", { willReadFrequently: true });
+  g.font = `${fs}px ${cs.fontFamily}`;
+  const mt = g.measureText(ch);
+  const cx = padX + (mt.actualBoundingBoxRight - mt.actualBoundingBoxLeft) / 2;
+  const cy = padY + q.base - (mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2;
+  const mod = (a, b) => ((a % b) + b) % b;
+  const gx0 = mod(cx - px / 2, px) - px, gy0 = mod(cy - px / 2, px) - px;   // grid origin (≤ 0) with a block centred on the ink
+  const sw = Math.ceil((W - gx0) / px), sh = Math.ceil((H - gy0) / px);
+  const small = g.canvas; small.width = sw; small.height = sh;           // (resizing resets the context)
+  g.font = `${fs / px}px ${cs.fontFamily}`; g.textBaseline = "alphabetic"; g.fillStyle = "#000";
+  g.fillText(ch, (padX - gx0) / px, (padY + q.base - gy0) / px);
+  const im = g.getImageData(0, 0, sw, sh), d = im.data, [R, G, B] = getComputedStyle(c.parentNode).color.match(/\d+/g).map(Number);   // the H1's colour (the letter itself is transparent)
+  let bx = 0, by = 0, bn = 0;
+  for (let i = 0; i < d.length; i += 4) {                              // hard-edged blocks
+    const on = d[i + 3] > 110; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = on ? 255 : 0;
+    if (on) { const j = i / 4; bx += j % sw; by += (j / sw) | 0; bn++; }
+  }
+  g.putImageData(im, 0, 0);
+  // the blocks' centre of mass is moved onto the letter's own (measured once at full size), so a coarse grid that
+  // loses a thin stroke on one side does not drag the letter: it develops in place
+  if (!q.cen || q.cenFs !== fs) {
+    const hi = document.createElement("canvas"), hw = Math.ceil(W), hh = Math.ceil(H); hi.width = hw; hi.height = hh;
+    const hg = hi.getContext("2d", { willReadFrequently: true }); hg.font = `${fs}px ${cs.fontFamily}`; hg.fillText(ch, padX, padY + q.base);
+    const hd = hg.getImageData(0, 0, hw, hh).data; let sx = 0, sy = 0, sn = 0;
+    for (let i = 3; i < hd.length; i += 4) { const a = hd[i]; if (a) { const j = (i - 3) / 4; sx += (j % hw + .5) * a; sy += (((j / hw) | 0) + .5) * a; sn += a; } }
+    q.cen = [sx / sn, sy / sn]; q.cenFs = fs;
+  }
+  const dx = bn ? q.cen[0] - (gx0 + (bx / bn + .5) * px) : 0, dy = bn ? q.cen[1] - (gy0 + (by / bn + .5) * px) : 0;
+  q.cv.width = Math.round(W * dpr); q.cv.height = Math.round(H * dpr);
+  const o = q.cv.getContext("2d"); o.imageSmoothingEnabled = false;
+  o.drawImage(small, (gx0 + dx) * dpr, (gy0 + dy) * dpr, sw * px * dpr, sh * px * dpr);
 }
-let plan = null;
-let fontsSet = false;
-const cutsReady = Promise.all(CUTS.map((f) => document.fonts.load(`80px "${f}"`))).then(() => { fixLetters(); placeH1(); fontsSet = true; });
-let h1Started = reduce, h1Done = reduce, h1Start = 0;
-
 // ---- v1.43d staged reveal (Michał: the elements arrive one after another, in sync). One clock starts when the
 // dawn passes REVEAL.at; every step has its start (s) on it. Web Animations, so they never fight the hover transitions.
 // v1.43f (Michał): one reveal style for everything: a slide-in with a fade, the same distance, length and curve.
@@ -666,19 +693,21 @@ let h1Started = reduce, h1Done = reduce, h1Start = 0;
 const REVEAL = { at: EXPOSE.on ? 0.7 : 0.55,   // v1.44: white type waits until the light has come down enough
                  ease: "cubic-bezier(.16, 1, .3, 1)", dur: 900, dist: 16, l2: 0.67 };
 const navEl = document.querySelector(".nav");
-const l1 = document.querySelectorAll("h1 .l1");
-l1.forEach((line) => [...line.childNodes].forEach((n) => {                   // line 1 word by word ("ambitious" is the .pivot span already)
+document.querySelectorAll("h1 .l1, h1 .l2").forEach((line) => [...line.childNodes].forEach((n) => {   // every line word by word ("ambitious" is the .pivot span already)
   if (n.nodeType !== 3) { n.classList.add("w"); return; }
   const frag = document.createDocumentFragment();
   n.textContent.split(/(\s+)/).forEach((t) => { if (!t) return; if (/^\s+$/.test(t)) frag.append(t); else { const w = document.createElement("span"); w.className = "w"; w.textContent = t; frag.append(w); } });
   n.replaceWith(frag);
 }));
+document.querySelectorAll("h1 .l2 .w").forEach((w) => {               // and the last line's words letter by letter
+  const txt = w.textContent; w.textContent = "";
+  [...txt].forEach((ch) => { const c = document.createElement("span"); c.className = "c"; c.textContent = ch; w.appendChild(c); });
+});
 const STEPS = [];
 const step = (els, t0, gap, kind) => [...els].forEach((el, i) => { el.classList.add("rv"); STEPS.push({ el, t: t0 + i * gap, kind }); });
 step(document.querySelectorAll(".links > *"), 0.15, 0.07, "top");
 step([document.querySelector(".nav .cta")], 0.45, 0, "top");
-step(document.querySelectorAll("h1 .l1 .w"), 0.35, 0.08, "bottom");
-step(document.querySelectorAll("#h1serif > span"), REVEAL.l2, 0.08, "bottom");   // line 2 by word; its letters develop as they rise
+step(document.querySelectorAll("h1 .w"), 0.35, 0.08, "bottom");   // all three lines word by word; their letters develop as they rise
 step(document.querySelectorAll(".lede > p"), 1.15, 0.12, "bottom");
 step([document.querySelector(".lede .btn")], 1.45, 0, "bottom");
 step(document.querySelectorAll(".logos li"), 1.6, 0.05, "bottom");
@@ -695,16 +724,30 @@ function startReveal(now) {
 function resetReveal() {                               // the review panel scrubs or replays the dawn
   anims.forEach((a) => a.cancel()); anims = []; revealT0 = 0;
   document.documentElement.classList.remove("revealed");
-  if (!reduce) { h1Started = false; h1Done = false; plan.forEach((q) => { q.step = 0; q.c.style.fontFamily = CUTS[0]; }); }
+  if (!reduce) { h1Done = false; plan.forEach((q) => { q.step = 0; drawPixel(q, 0); }); }
 }
-plan = letters.map((c, i) => ({ c, at: i * 45 + Math.random() * 520, step: 0 }));
+// each letter: its line's start on the reveal clock, then a stagger and a scatter (as the cuts did)
+plan = [...document.querySelectorAll("h1 .l2")].flatMap((line) => {   // Michał: the effect on "as our clients" only
+  const first = STEPS.find((s) => s.el === line.querySelector(".w"));
+  return [...line.querySelectorAll(".c")].map((c, i) => ({ c, at: first.t * 1000 + i * PIX.stagger + Math.random() * PIX.scatter, step: -1, base: 0 }));
+});
+// the baseline inside each letter's box (for drawing the glyph in the same place), measured once fonts are in
+function measureBase() {
+  plan.forEach((q) => {
+    const m = document.createElement("span"); m.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+    q.c.appendChild(m); q.base = m.getBoundingClientRect().top - q.c.getBoundingClientRect().top; m.remove();
+  });
+}
+document.fonts.load('80px "R10"').then(() => { measureBase(); plan.forEach((q) => { q.step = reduce ? PIX.grids.length : 0; drawPixel(q, q.step); }); });
+addEventListener("resize", () => { measureBase(); plan.forEach((q) => { if (q.cv) drawPixel(q, q.step); }); });
+window.heroH1 = { plan, drawPixel };   // for review in the console
 function h1Step(now) {
   let done = true;
   for (const q of plan) {
-    const age = now - h1Start - q.at;
-    const k = Math.min(CUTS.length - 1, Math.max(0, Math.floor(age / 85)));
-    if (k !== q.step) { q.step = k; q.c.style.fontFamily = CUTS[k]; }
-    if (k < CUTS.length - 1) done = false;
+    const age = now - revealT0 - q.at;
+    const k = Math.min(PIX.grids.length, Math.max(0, Math.floor(age / PIX.every)));
+    if (k !== q.step && q.step >= 0) { q.step = k; drawPixel(q, k); }
+    if (k < PIX.grids.length) done = false;
   }
   return done;
 }
@@ -758,8 +801,7 @@ function frame(now) {
   document.documentElement.classList.toggle("nav-compact", scrollY > 8);
   if (!revealT0 && dawn > REVEAL.at) startReveal(now);
   else if (revealT0 && dawn < REVEAL.at - 0.05) resetReveal();
-  if (!h1Started && fontsSet && revealT0 && now - revealT0 > REVEAL.l2 * 1000) { h1Started = true; h1Start = now; }
-  if (h1Started && !h1Done) h1Done = h1Step(now);
+  if (revealT0 && !h1Done) h1Done = h1Step(now);
   const m = animate ? 1 : 0;
 
   // wind on hover (only before the flight starts)

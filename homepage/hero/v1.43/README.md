@@ -127,3 +127,13 @@ From the client's first feedback (Slack, 2026-12-10): no serif + sans mix in the
 - **Variants for review:** `?dawn=develop` (cells appear darkest first, scattered, on cream), `?dawn=white` (the same from pure white), `?dawn=night` (the v1.43 dawn from black).
 - **Shared library** (`lib/dither/dither.js`): new options `develop`, `developChaos`, `developColor`, `liftShadows` and `liftBlacks`. All are off by default, so other versions are unchanged. The import carries `?v=1.44b`, so browsers do not keep the old library.
 - **Stills:** `stills/` holds the final first view at 1440×900, with the UI and as background only, for testing reveal options by hand.
+
+## v1.45 · Pixel-built "as our clients" with one cut, and the block's spacing on the ink
+
+- **H1 effect:** "as our clients" develops as the Redaction 100 → 10 cuts did, but it loads one cut only (Redaction 10).
+  - Each letter is drawn on a small canvas over it as hard-edged blocks. The blocks step through five grid sizes (65px type: 5.4, 3.8, 2.7, 1.9, 1.1px) at 85ms a step, then the canvas goes and the type itself is left.
+  - The letter stays in the text, transparent, so kerning and line widths never change.
+  - The block grid is centred on each glyph, and each step is moved so the blocks' centre of mass matches the letter's. Letters no longer jump between steps (drift ≤ about 1px, was up to 4.5px).
+  - The other Redaction cuts and their preloads are gone. The first two lines are plain type that slides in by word.
+- **Spacing (on the ink, 8px rhythm):** H1 baseline → lede cap height is 40px (was about 54px at 1440×900). Lede last baseline → button is 32px (was about 29px). The lede margin is now a fixed 26px instead of `clamp(28px, 4.5vh, 44px)`, and the button margin is 27px.
+- Fix: the rule hiding the scene canvas before the reveal now targets `#bg` only (it had also hidden the letter canvases).
