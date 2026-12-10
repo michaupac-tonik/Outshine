@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · v1.5 · A voice in Redaction</title>
+<link rel="preload" href="../../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css?v=15b">
+<style>
+  /* v1.5 (Michał):
+     - The quote is set apart from the running text: Redaction 10 (the H1's and the numbers' face) at L 22/1.3, ink.
+       The captions and the byline stay in the body style, S 14 Hanken.
+     - The captions under the numbers may run longer (up to 21em, about 300px), always in two balanced lines: a short
+       one that would fit in one line is given a measure that breaks it in two (JS, twoLines).
+     - The elements arrive as the hero's do: one clock, a 16px slide up with a fade, 900ms on cubic-bezier(.16,1,.3,1),
+       Web Animations, in turn: each number word by word (the H1's 80ms), its caption after it, then the quote and
+       the byline (the lede's 120ms between paragraphs). Here it plays once the picture is in; ?clean hides the replay.
+     v1.4 (Michał): the captions under the numbers and the quote are set in the hero's body style (S 14/1.45, the lede's),
+     and the whole block is centred on the viewport (v1.3 sat a little low, for the nav).
+     v1.3 (Michał): two columns. The facts stand one under another in the left column (columns 2–5); the quote is in
+     the right column (columns 8–11), and its last line sits on the same baseline as the last line of the facts.
+     The byline is the name and the role only, no logo.
+     Kept from v1.2: the type scale (D2 for the numbers, L 22 for captions and the quote, S 14 for the byline, all
+     Hanken 400), from v1.1: A's treatment of the picture, hanging punctuation, spacing on the ink, the paper glow. */
+  :root { --t-d2: 400 clamp(56px, 5.6vw, 108px)/.85 "R10", Georgia, serif; }   /* D2: the H1 (D1) a step down */
+  /* the two columns share one row, centred on the viewport (columns 2–11 centre it across, equal rows above and below) */
+  .grid { grid-template-rows: 1fr auto 1fr; }
+  .grid > * { text-shadow: 0 0 20px rgba(248, 246, 240, .9), 0 0 3px rgba(248, 246, 240, .5); }
+
+  /* ---- left: the facts, one under another */
+  .facts { grid-row: 2; grid-column: 2 / 6; display: grid; row-gap: clamp(32px, 5vh, 48px); align-self: last baseline; }
+  .facts dt { font: var(--t-d2); letter-spacing: -.03em; white-space: nowrap; font-feature-settings: "lnum"; }
+  .hang { display: inline-block; }                                          /* pulled into the margin by JS */
+  /* number baseline → caption cap height = 24px at 1440 (the line box adds ~7px under the baseline, S 14 ~5px over the cap) */
+  .facts dd { margin-top: 12px; font: var(--t-s); color: var(--ink-2); max-width: 21em; }
+
+  /* ---- right: the quote, its last line on the facts' last baseline */
+  .voice { grid-row: 2; grid-column: 8 / 12; align-self: last baseline; }
+  /* the voice: Redaction 10 at L 22, set apart from the Hanken body; the byline stays S 14 */
+  .voice blockquote p { font: 400 22px/1.3 "R10", Georgia, serif; letter-spacing: -.005em; color: var(--ink); }
+  /* quote last baseline → byline cap height = 24px (the L line box adds ~6px under the baseline, S 14 ~5px over the cap) */
+  .voice figcaption { margin-top: 13px; display: grid; font: var(--t-s); }
+
+  /* the reveal (as the hero's): hidden until the clock starts; words can move (a transform needs a box) */
+  .w { display: inline-block; }
+  html:not(.revealed) .rv { opacity: 0; }
+  .replay { position: fixed; z-index: 10; right: 16px; bottom: 16px; padding: 8px 14px; border: 0; border-radius: 999px; cursor: pointer;
+            background: rgba(33, 33, 33, .84); color: var(--paper); font: 500 12px/1 "Hanken", system-ui, sans-serif; }
+  html.clean .replay { display: none; }
+  .voice .name { color: var(--ink); }
+  .voice .role { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<script>if (new URLSearchParams(location.search).has("clean")) document.documentElement.classList.add("clean");</script>
+<section class="stage" aria-label="Proof">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="grid">
+    <dl class="facts">
+      <div><dt data-measure="number 1"><span class="w">21</span></dt><dd data-measure="caption 1">B2B SaaS and AI companies we advertise for today</dd></div>
+      <div><dt data-measure="number 2"><span class="w">16</span> <span class="w">years</span></dt><dd data-measure="caption 2">in digital advertising, almost all clients through referrals</dd></div>
+      <div><dt data-measure="number 3"><span class="w"><span class="hang">~</span>70%</span></dt><dd data-measure="caption 3">more pipeline year over year for Airbyte</dd></div>
+    </dl>
+    <figure class="voice">
+      <blockquote><p data-measure="quote"><span class="hang">“</span>Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+      <figcaption><span class="name" data-measure="name">Colin White</span><span class="role" data-measure="role">Head of Demand Generation, Clearbit</span></figcaption>
+    </figure>
+  </div>
+</section>
+<button class="replay" type="button">Replay</button>
+<script type="module">
+import { stage } from "./stage.js?v=15b";
+// hanging punctuation: each .hang moves left by its own width (data-hang: a share of it), so the text after it starts on
+// the column line (in one column the "~" can hang in full again: nothing stands to its left)
+const hang = () => document.querySelectorAll(".hang").forEach((h) => { h.style.marginLeft = ""; h.style.marginLeft = -h.getBoundingClientRect().width * (+h.dataset.hang || 1) + "px"; });
+document.fonts.ready.then(hang); addEventListener("resize", hang);
+// captions under the numbers run in two lines (Michał): up to 21em each; a short one that would fit in one line gets a
+// measure of about 60% of its length, so balanced wrapping breaks it in two
+const twoLines = () => document.querySelectorAll(".facts dd").forEach((dd) => {
+  dd.style.maxWidth = ""; dd.style.whiteSpace = "nowrap";
+  const r = document.createRange(); r.selectNodeContents(dd);
+  const one = r.getBoundingClientRect().width, max = parseFloat(getComputedStyle(dd).maxWidth);
+  dd.style.whiteSpace = "";
+  if (one <= max) dd.style.maxWidth = Math.ceil(one * 0.6) + "px";
+});
+document.fonts.ready.then(twoLines); addEventListener("resize", twoLines);
+// v1 A's treatment of the picture: a little more wash, a softer dither, larger cells
+const A = { wash: 0.62, spread: 0.4, cells: 1.5 };
+await stage(document.getElementById("bg"), { treat: (x) => ({ ...x, washAll: A.wash, spread: A.spread, pixel: x.pixel * A.cells }) });
+
+// ---- The reveal, as in hero v1.46: one clock, every step a 16px slide up with a fade, the same length and curve.
+// In the page it starts when the strip arrives with the scroll (and resets when the scroll goes back above it).
+const REVEAL = { ease: "cubic-bezier(.16, 1, .3, 1)", dur: 900, dist: 16 };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const STEPS = [];
+const step = (els, t0, gap) => [...els].forEach((el, i) => { el.classList.add("rv"); STEPS.push({ el, t: t0 + i * gap }); });
+document.querySelectorAll(".facts > div").forEach((fact, i) => {
+  const t = i * 0.24;                                            // the facts in turn, top to bottom
+  step(fact.querySelectorAll("dt .w"), t, 0.08);                 // the number word by word (the H1's gap)
+  step([fact.querySelector("dd")], t + 0.12, 0);                 // its caption after it
+});
+step([document.querySelector(".voice blockquote")], 0.75, 0);    // then the voice: the quote,
+step(document.querySelectorAll(".voice figcaption > span"), 0.87, 0.12);   // the name and the role (the lede's gap)
+const KF = [{ opacity: 0, translate: `0 ${REVEAL.dist}px` }, { opacity: 1, translate: "0 0" }];
+let anims = [];
+function startReveal() {
+  anims.forEach((a) => a.cancel());
+  document.documentElement.classList.add("revealed");
+  if (reduce) return;
+  anims = STEPS.map((s) => s.el.animate(KF, { duration: REVEAL.dur, delay: s.t * 1000, easing: REVEAL.ease, fill: "backwards" }));
+}
+startReveal();
+document.querySelector(".replay").addEventListener("click", startReveal);
+</script>
+</body>
+</html>
