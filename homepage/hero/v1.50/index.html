@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Outshine Hero v1.50</title>
+<title>Outshine Hero v1.50b</title>
 <link rel="preload" href="../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
 
 <style>
@@ -429,6 +429,23 @@
 </section>
 <section class="after" aria-label="Next section placeholder"><span>Next section (light)</span></section>
 
+<script>
+// v1.50b (Michał: the text should fade out softly, ease-out, in the hero and in section 2). One place for the exit
+// curves: scroll progress → 0..1, linear in the range, then ease-out (cubic). This runs before the module, which
+// waits for the picture, so after a reload mid-scroll the hero text is already gone (it used to sit over section 2
+// for a few seconds, until the first frame set --leave).
+window.EXIT = {
+  hero: [0.005, 0.15],     // H1, lede, button, the shade and the logo bar (was smoothstep 0.005–0.07: almost a cut)
+  proof: [0.52, 0.70],     // section 2's facts and quote (was smoothstep 0.56–0.66)
+  at(range, p) { const t = Math.min(1, Math.max(0, (p - range[0]) / (range[1] - range[0]))); return 1 - Math.pow(1 - t, 3); },
+  sync() {
+    const h = document.getElementById("hero"), p = Math.min(1, Math.max(0, -h.getBoundingClientRect().top / (h.offsetHeight - innerHeight)));
+    const st = document.documentElement.style;
+    st.setProperty("--leave", EXIT.at(EXIT.hero, p).toFixed(3)); st.setProperty("--gone", EXIT.at(EXIT.proof, p).toFixed(3));
+  },
+};
+EXIT.sync(); addEventListener("scroll", EXIT.sync, { passive: true }); addEventListener("load", EXIT.sync);
+</script>
 <script type="module">
 import { createDither, DEFAULTS } from "../../lib/dither/dither.js?v=1.44b";   // the query busts the cache of the shared library
 
@@ -532,6 +549,11 @@ const DIVE = {
   proofWash: 0.62,         // v1.43h (Michał): the frame lightens sooner, as the proof strip comes in, for its contrast (v1.49: 0.55 → 0.62)
   proofWashAt: [0.1, 0.3], // scroll progress: the wash builds up just ahead of the strip (in: 0.18–0.38)
   dissolveFrom: 0.7, dissolveTo: 0.98,
+  // v1.50b (Michał: the pixels should fade out gradually, never leaving a mosaic on screen). As the cells grow with
+  // the zoom, the dither crossfades into the smooth picture (the shader's mix: 1 → 0), and the smooth picture then
+  // washes into --light. This replaces the ordered (Bayer) dissolve, which itself ended in a full-screen checker.
+  pixelsOut: [0.5, 0.72],   // scroll progress: dither 1 → 0 (ease-in-out), with section 2's exit, before the zoom gets close
+  lightTo: [0.74, 0.98],    // scroll progress: the smooth picture → --light
 };
 
 {   // v1.47c: the masks follow the reframed picture
@@ -913,14 +935,16 @@ function frame(now) {
   const fk = (1 - Math.pow(1 - ft, 4)) * fOut, bk = fk;
   document.documentElement.style.setProperty("--fk", fk.toFixed(4));
   document.documentElement.style.setProperty("--bk", bk.toFixed(4));
-  document.documentElement.style.setProperty("--leave", smooth(0.005, 0.07, p).toFixed(3));
+  document.documentElement.style.setProperty("--leave", EXIT.at(EXIT.hero, p).toFixed(3));   // v1.50b: ease-out
   document.documentElement.style.setProperty("--p", p.toFixed(3));
   // the quote: in around the second scroll, out before the dissolve
   // v1.49: the strip arrives on the hero's reveal clock once the scroll reaches it (and resets above it); it leaves with the scroll
-  const gone = smooth(QUOTE.out[0], QUOTE.out[1], p);
+  const gone = EXIT.at(EXIT.proof, p);   // v1.50b: ease-out, a little longer
   document.documentElement.style.setProperty("--gone", gone.toFixed(3));
   proofCue(p);
-  const calm = smooth(DIVE.proofWashAt[0], DIVE.proofWashAt[1], p) * (1 - gone);
+  // v1.50b: the calmer dither stays after the strip has gone (going back to the full spread made a regular checker
+  // over the zoomed, near-flat picture); the pixels then fade out altogether (DIVE.pixelsOut)
+  const calm = smooth(DIVE.proofWashAt[0], DIVE.proofWashAt[1], p);
   // v1.43e: the nav turns ink together with the proof strip's first line, and stays ink into the light section
   document.documentElement.classList.toggle("nav-dark", p > QUOTE.in[0] + (QUOTE.in[1] - QUOTE.in[0]) * 0.3);
   document.documentElement.classList.toggle("nav-compact", scrollY > 8);
@@ -951,8 +975,9 @@ function frame(now) {
     sunX: (placeSun(), sunPos[0]), sunY: sunPos[1],
     amount: LOOK.amount + DIVE.amountGain * e,
     blur: Math.max(DIVE.blur * smooth(0, 0.6, e), EXPOSE.blur * expo),
-    washAll: Math.max(EXPOSE.wash * expo, DIVE.proofWash * smooth(DIVE.proofWashAt[0], DIVE.proofWashAt[1], p), DIVE.lighten * smooth(0.45, DIVE.dissolveTo, p)),
-    dissolve: smooth(DIVE.dissolveFrom, DIVE.dissolveTo, p),
+    washAll: Math.max(EXPOSE.wash * expo, DIVE.proofWash * smooth(DIVE.proofWashAt[0], DIVE.proofWashAt[1], p), DIVE.lighten * smooth(0.45, DIVE.dissolveTo, p), smooth(DIVE.lightTo[0], DIVE.lightTo[1], p)),
+    dissolve: 0,   // v1.50b: no Bayer dissolve, see DIVE.pixelsOut
+    mix: 1 - smooth(DIVE.pixelsOut[0], DIVE.pixelsOut[1], p),
     develop: expo <= 0 || !EXPOSE.cells ? 0 : EXPOSE.white
       ? Math.pow(Math.min(1, Math.max(0, (expo - 0.12) / 0.88)), EXPOSE.pace)
       : smooth(EXPOSE.build[0], EXPOSE.build[1], expo),
