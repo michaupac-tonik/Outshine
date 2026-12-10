@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · v1.4 · Body text, centred</title>
+<link rel="preload" href="../../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css?v=14a">
+<style>
+  /* v1.4 (Michał): the captions under the numbers and the quote are set in the hero's body style (S 14/1.45, the lede's),
+     and the whole block is centred on the viewport (v1.3 sat a little low, for the nav).
+     v1.3 (Michał): two columns. The facts stand one under another in the left column (columns 2–5); the quote is in
+     the right column (columns 8–11), and its last line sits on the same baseline as the last line of the facts.
+     The byline is the name and the role only, no logo.
+     Kept from v1.2: the type scale (D2 for the numbers, L 22 for captions and the quote, S 14 for the byline, all
+     Hanken 400), from v1.1: A's treatment of the picture, hanging punctuation, spacing on the ink, the paper glow. */
+  :root { --t-d2: 400 clamp(56px, 5.6vw, 108px)/.85 "R10", Georgia, serif; }   /* D2: the H1 (D1) a step down */
+  /* the two columns share one row, centred on the viewport (columns 2–11 centre it across, equal rows above and below) */
+  .grid { grid-template-rows: 1fr auto 1fr; }
+  .grid > * { text-shadow: 0 0 20px rgba(248, 246, 240, .9), 0 0 3px rgba(248, 246, 240, .5); }
+
+  /* ---- left: the facts, one under another */
+  .facts { grid-row: 2; grid-column: 2 / 6; display: grid; row-gap: clamp(32px, 5vh, 48px); align-self: last baseline; }
+  .facts dt { font: var(--t-d2); letter-spacing: -.03em; white-space: nowrap; font-feature-settings: "lnum"; }
+  .hang { display: inline-block; }                                          /* pulled into the margin by JS */
+  /* number baseline → caption cap height = 24px at 1440 (the line box adds ~7px under the baseline, S 14 ~5px over the cap) */
+  .facts dd { margin-top: 12px; font: var(--t-s); color: var(--ink-2); max-width: 15em; }
+
+  /* ---- right: the quote, its last line on the facts' last baseline */
+  .voice { grid-row: 2; grid-column: 8 / 12; align-self: last baseline; }
+  .voice blockquote p { font: var(--t-s); color: var(--ink); }
+  .voice figcaption { margin-top: 16px; display: grid; font: var(--t-s); }
+  .voice .name { color: var(--ink); }
+  .voice .role { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<section class="stage" aria-label="Proof">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="grid">
+    <dl class="facts">
+      <div><dt data-measure="number 1">21</dt><dd data-measure="caption 1">B2B SaaS and AI companies we advertise for today</dd></div>
+      <div><dt data-measure="number 2">16 years</dt><dd data-measure="caption 2">in digital advertising, almost all clients through referrals</dd></div>
+      <div><dt data-measure="number 3"><span class="hang">~</span>70%</dt><dd data-measure="caption 3">more pipeline year over year for Airbyte</dd></div>
+    </dl>
+    <figure class="voice">
+      <blockquote><p data-measure="quote"><span class="hang">“</span>Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+      <figcaption><span class="name" data-measure="name">Colin White</span><span class="role" data-measure="role">Head of Demand Generation, Clearbit</span></figcaption>
+    </figure>
+  </div>
+</section>
+<script type="module">
+import { stage } from "./stage.js?v=14a";
+// hanging punctuation: each .hang moves left by its own width (data-hang: a share of it), so the text after it starts on
+// the column line (in one column the "~" can hang in full again: nothing stands to its left)
+const hang = () => document.querySelectorAll(".hang").forEach((h) => { h.style.marginLeft = ""; h.style.marginLeft = -h.getBoundingClientRect().width * (+h.dataset.hang || 1) + "px"; });
+document.fonts.ready.then(hang); addEventListener("resize", hang);
+// v1 A's treatment of the picture: a little more wash, a softer dither, larger cells
+const A = { wash: 0.62, spread: 0.4, cells: 1.5 };
+await stage(document.getElementById("bg"), { treat: (x) => ({ ...x, washAll: A.wash, spread: A.spread, pixel: x.pixel * A.cells }) });
+</script>
+</body>
+</html>
