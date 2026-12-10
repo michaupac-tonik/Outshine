@@ -361,8 +361,10 @@
 </style>
 <style>
   /* ===== Section 03 · Our clients (from clients/v1, nested under #clients so nothing leaks into the hero) ===== */
-  /* v1.51: the hero's track ends in a stretch of empty cream (the dissolve's tail); the section rises over it so there is no blank screen */
-  #clients { position: relative; z-index: 1; margin-top: -48vh; }
+  /* v1.51: the section rises over the end of the hero's track, as a sheet over the pinned, dissolving picture, so it appears as section 2's
+     content leaves (scroll 1030 to 1390 at 1440x900) instead of after the whole dissolve. z-index 3: above the stage's own layers (1 to 2),
+     below the nav, the menus and the scrim (4 to 7). */
+  #clients { position: relative; z-index: 3; margin-top: -108vh; }
   @keyframes c3chev { 0% { background-position: 50% 50%, 0 0; } 45% { background-position: calc(50% + 16px) 50%, 0 0; } 46% { background-position: calc(50% - 16px) 50%, 0 0; } 100% { background-position: 50% 50%, 0 0; } }
   @keyframes c3rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes c3grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
