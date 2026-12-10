@@ -85,6 +85,12 @@ export const DEFAULTS = {
   mistProtect: false,                // true: keep the mist off the figures (the protect ellipse, in the cloud plane)
   blur: 0,                           // image-space blur radius (UV), to keep magnified brush strokes from taking over the dither
   dissolve: 0,                       // 0..1: ordered-dither dissolve into topColor (cells switch in Bayer order)
+  develop: 0,                        // 0..1: like a photograph developing: 1 = all topColor, 0 = the picture. Cells appear
+                                     // darkest first, brightest last, in a scattered (hashed, not Bayer) order. 0 = off.
+  liftShadows: 0,                    // 0..1, like Lightroom Shadows +100: the darker half of the tones lifted
+  liftBlacks: 0,                     // 0..1, like Lightroom Blacks +100: the black point raised
+  developColor: null,                // the colour of the cells not developed yet (null = topColor)
+  developChaos: 0.3,                 // how much the order is scattered around the tone order (0 = strictly by tone)
   // ---- dawn: a night frame with little detail, revealed by a front of light spreading from the sun
   dawn: 1,                           // 0 = night, 1 = day (1 = off: renders as without it)
   sunX: 0.16, sunY: 0.9,             // where the light comes from, in screen space (0..1)
@@ -124,6 +130,7 @@ uniform vec4 uWhirl; uniform float uWhirlTime, uWhirlMode;
 uniform vec4 uCore; uniform float uCoreEvo, uCoreShade, uShadeLightOnly;
 uniform float uDawnLayers;
 uniform float uDawn, uNightDetail, uStars, uPal2N, uDawnBuild, uDawnMono, uDawnExpo, uDawnBand; uniform vec2 uSun; uniform vec3 uNightTop, uNightLow, uGlowCol, uPal2[16];
+uniform float uDevelop, uDevelopChaos; uniform vec2 uLift; uniform vec3 uDevelopCol;
 uniform float uDiveL, uDiveFill, uMist, uMistProtect, uBlur, uDissolve; uniform vec2 uDiveT; uniform vec4 uDivePlanes; uniform vec3 uMistCol;
 float gFill;   // set per plane: how much of the layer ellipse to replace with sky from its sides
 
@@ -359,6 +366,11 @@ void main(){
   vec2 sc = (cc + .5) * cell / uRes;                        // cell centre in 0..1
 
   vec3 src = washes(adjust(sampleImg(sc)), sc.y);
+  if (uLift.x + uLift.y > 0.) {           // Lightroom-like Shadows / Blacks
+    float ll = dot(src, vec3(.299, .587, .114));
+    src += uLift.x * .32 * (1. - smoothstep(.05, .7, ll)) * (1. - src);   // shadows: lift the lower tones toward light
+    src = mix(vec3(uLift.y * .2), vec3(1.), src);                          // blacks: raise the black point
+  }
   if (uZenith > 0.) {
     vec2 tz = coverUV(sc);
     float yz = sc.y + (fbm(tz * vec2(5., 9.)) - .5) * .09;          // the edge follows the sky's texture
@@ -416,6 +428,11 @@ void main(){
 
   vec3 d;
   if (uDissolve > 0. && bayer(cc) < uDissolve) { gl_FragColor = vec4(uTopCol, 1.); return; }
+  if (uDevelop > 0.) {                    // developing: each cell's turn = its tone (dark first) plus a scatter
+    float tone = smoothstep(.12, .92, dot(adjust(sampleImg(sc)), vec3(.299, .587, .114)));   // the picture's own tone, before any wash
+    float turn = mix(tone, hash(cc + 17.3), uDevelopChaos) * .999;
+    if (turn >= 1. - uDevelop) { gl_FragColor = vec4(uDevelopCol, 1.); return; }
+  }
   if (uMode < .5) {                       // rgb levels
     float L = uLevels - 1.;
     d = floor(src * L + b) / L;
@@ -503,7 +520,7 @@ export function createDither(canvas, initial = {}) {
   const U = {};
   ["uImg", "uRes", "uImgSize", "uDpr", "uPixel", "uMatrix", "uLevels", "uSpread", "uMix", "uMode", "uBright", "uContrast",
    "uSat", "uGamma", "uFocus", "uZoom", "uTopCol", "uBotCol", "uTopSize", "uTopStr", "uBotSize", "uBotStr", "uPalN",
-   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uZenith", "uZenSize", "uZenCol", "uWhirl", "uWhirlTime", "uWhirlMode", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnLayers", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
+   "uPal", "uAmount", "uOverscan", "uParallax", "uLayer", "uLayerFeather", "uLayerOffset", "uFlowAmp", "uFlowTime", "uSkyLine", "uFlowScale", "uDrift", "uDriftPhase", "uDriftAngle", "uDriftSpeed", "uEvoTime", "uEvoScale", "uHorizonEvo", "uLayerEvo", "uHorizonBand", "uProtect", "uProtectSoft", "uCore", "uZenith", "uZenSize", "uZenCol", "uWhirl", "uWhirlTime", "uWhirlMode", "uCoreEvo", "uCoreShade", "uShadeLightOnly", "uWashAll", "uDiveL", "uDiveFill", "uMist", "uMistProtect", "uBlur", "uDissolve", "uDevelop", "uDevelopChaos", "uDevelopCol", "uLift", "uDiveT", "uDivePlanes", "uMistCol", "uDawn", "uDawnLayers", "uDawnBuild", "uDawnMono", "uDawnExpo", "uDawnBand", "uNightDetail", "uStars", "uPal2N", "uSun", "uNightTop", "uNightLow", "uGlowCol", "uPal2"].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)));
 
   function draw(w, h, dpr) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -560,6 +577,10 @@ export function createDither(canvas, initial = {}) {
     gl.uniform3fv(U.uMistCol, hex(P.mistColor));
     gl.uniform1f(U.uBlur, P.blur);
     gl.uniform1f(U.uDissolve, P.dissolve);
+    gl.uniform1f(U.uDevelop, P.develop || 0);
+    gl.uniform1f(U.uDevelopChaos, P.developChaos ?? .3);
+    gl.uniform2f(U.uLift, P.liftShadows || 0, P.liftBlacks || 0);
+    gl.uniform3fv(U.uDevelopCol, hex(P.developColor || P.topColor));
     gl.uniform1f(U.uBright, P.brightness);
     gl.uniform1f(U.uContrast, P.contrast);
     gl.uniform1f(U.uSat, P.saturation);

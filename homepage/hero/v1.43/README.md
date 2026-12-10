@@ -113,3 +113,17 @@ Michał: the proof module is still busy. Its lines compete with the nav's line, 
   - The 56–104px number size and the L 22 quote are gone.
 - **On the grid.** There are three facts of three columns each (columns 2–10, from the H1's column line). The quote starts on the same line under them, four columns wide (2–4 lines depending on width).
 - **Order with the scroll:** the three facts, then the quote.
+
+## v1.44 · All-serif H1 and a reveal that develops out of the light
+
+From the client's first feedback (Slack, 2026-12-10): no serif + sans mix in the headline (it reads as AI), and more sun and shine at the start, less dark and cloudy.
+
+- **H1:** all Redaction 10, tracking -2px, line height 85%, set in three lines ("We are / as ambitious / as our clients"). It is flush left with the lede; the indent and the centring are gone. The letters of the last line still step through the Redaction cuts, now ending on Redaction 10.
+- **Reveal (default):**
+  1. A clean `#f6ede4` for 0.4s.
+  2. The reveal's first frame fades in over 0.8s. It is overexposed toward `--light` (55%), softened, with Lightroom-like Shadows +100 and Blacks +100.
+  3. Over 2.2s the exposure, softening and lift come down to the final picture. The dark zenith comes with it, and the UI enters at 70%.
+- **Easing:** the fade eases in and the development eases out, so the motion never stops where they meet. Before, two ease-in-outs back to back made the reveal stall as the figures appeared.
+- **Variants for review:** `?dawn=develop` (cells appear darkest first, scattered, on cream), `?dawn=white` (the same from pure white), `?dawn=night` (the v1.43 dawn from black).
+- **Shared library** (`lib/dither/dither.js`): new options `develop`, `developChaos`, `developColor`, `liftShadows` and `liftBlacks`. All are off by default, so other versions are unchanged. The import carries `?v=1.44b`, so browsers do not keep the old library.
+- **Stills:** `stills/` holds the final first view at 1440×900, with the UI and as background only, for testing reveal options by hand.
