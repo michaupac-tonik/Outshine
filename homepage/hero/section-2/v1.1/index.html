@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 2 · v1.1 · Calmer light, styled</title>
+<link rel="preload" href="../../v1/fonts/Redaction_10-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css?v=11b">
+<style>
+  /* v1.1 = direction A of v1 (Calmer light), taken past the mockup. The picture keeps A's treatment; what changes is
+     the type and the composition:
+     - Two zones instead of one stacked block: the facts at the optical centre, the client's voice near the foot,
+       both on the H1's column line (column 2), so the right half stays the figures' and the light's.
+     - The numbers are set like the hero's H1 (Redaction 10, line-height .85, tracking -.03em), a step below it.
+       A unit ("years") is set small on the number's baseline, so the three numbers read as one row of figures.
+     - Hanging punctuation: the opening quote sits outside the column line, so the words align; the "~" hangs by half.
+     - The attribution is a name and a role with the client's logo, as a byline, not a grey footnote.
+     - Spacing on the ink, on the 8px rhythm (as v1.45 did for the opening).
+     - A soft paper glow under the type (the dark-type twin of the H1's shade), for the light, not for the numbers:
+       the contrast in the README is measured without it. */
+  :root { --open-col: 2; }
+  .grid { grid-template-rows: minmax(88px, 1fr) auto minmax(64px, 1.25fr) auto clamp(56px, 9vh, 96px); }
+  .grid > * { text-shadow: 0 0 20px rgba(248, 246, 240, .9), 0 0 3px rgba(248, 246, 240, .5); }
+
+  /* ---- the facts: three of three columns each (columns 2–10), on one baseline */
+  .facts { grid-row: 2; grid-column: 2 / 11; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+           column-gap: var(--gutter); }
+  .facts dt { font: 400 clamp(56px, 5.6vw, 108px)/.85 "R10", Georgia, serif; letter-spacing: -.03em; white-space: nowrap;
+              font-feature-settings: "lnum"; }
+  .facts .u { font-size: .36em; letter-spacing: 0; margin-left: .2em; }   /* the unit, on the number's baseline */
+  .hang { display: inline-block; }                                          /* pulled into the margin by JS */
+  /* number baseline → caption cap height = 32px at 1440 (the line box adds ~7px under the baseline, Hanken ~6px over the cap) */
+  .facts dd { margin-top: 19px; font: var(--t-l); color: var(--ink-2); max-width: 13em; }
+
+  /* ---- the voice: the quote at L 22, a byline under it */
+  .voice { grid-row: 4; grid-column: 2 / 8; }
+  .voice blockquote p { font: var(--t-l); color: var(--ink); max-width: 30em; }
+  .voice figcaption { margin-top: 24px; display: flex; align-items: center; gap: 12px; font: var(--t-s); }
+  /* the client's mark only (the file is mark + wordmark; the wordmark would repeat the role line at an unreadable size),
+     as tall as the two lines of the byline */
+  .voice figcaption img { display: block; height: 36px; width: 36px; object-fit: cover; object-position: left center;
+                          filter: brightness(0) invert(13%); opacity: .86; }
+  .voice .who { display: grid; }
+  .voice .name { font-weight: 500; color: var(--ink); }
+  .voice .role { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<section class="stage" aria-label="Proof">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="grid">
+    <dl class="facts">
+      <div><dt data-measure="number 1">21</dt><dd data-measure="caption 1">B2B SaaS and AI companies we advertise for today</dd></div>
+      <div><dt data-measure="number 2">16<span class="u"> years</span></dt><dd data-measure="caption 2">in digital advertising, almost all clients through referrals</dd></div>
+      <div><dt data-measure="number 3"><span class="hang" data-hang=".5">~</span>70%</dt><dd data-measure="caption 3">more pipeline year over year for Airbyte</dd></div>
+    </dl>
+    <figure class="voice">
+      <blockquote><p data-measure="quote"><span class="hang">“</span>Part of the reason why you hire a specialist is to ‘level up’ your team. You want a relationship that’s strategic and feedback that generates better outcomes. That’s what Outshine delivers.”</p></blockquote>
+      <figcaption>
+        <img src="../../v1.46/img/clients/clearbit.png" alt="" width="36" height="36">
+        <span class="who"><span class="name" data-measure="name">Colin White</span><span class="role" data-measure="role">Head of Demand Generation, Clearbit</span></span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+<script type="module">
+import { stage } from "./stage.js?v=11b";
+// hanging punctuation: each .hang moves left by its own width (data-hang: a share of it), so the text after it starts on
+// the column line. The large "~" hangs by half, so it never reaches the caption of the fact before it (1280).
+const hang = () => document.querySelectorAll(".hang").forEach((h) => { h.style.marginLeft = ""; h.style.marginLeft = -h.getBoundingClientRect().width * (+h.dataset.hang || 1) + "px"; });
+document.fonts.ready.then(hang); addEventListener("resize", hang);
+// v1 A's treatment of the picture: a little more wash, a softer dither, larger cells
+const A = { wash: 0.62, spread: 0.4, cells: 1.5 };
+await stage(document.getElementById("bg"), { treat: (x) => ({ ...x, washAll: A.wash, spread: A.spread, pixel: x.pixel * A.cells }) });
+</script>
+</body>
+</html>
