@@ -92,3 +92,7 @@ Section 2 contrast at 1440, worst 5% (median / worst for the numbers in v1.50 ab
 After a reload at progress 0.45, `.content` has opacity 0 before the module has started.
 
 Stills (1440): `stills/v1.50b-exit-0.08-1440.png` (the hero text halfway out), `stills/v1.50b-zoom-0.62-1440.png` and `stills/v1.50b-zoom-0.70-1440.png`.
+
+## v1.50c · Smaller crawl logos
+
+Michał: the logos in the crawl a little smaller. Every logo is now 85% of its optical height. Splunk goes from 19.2 to 16.3px and Heap from 22.7 to 19.3px. Ansarada is held at 10px (85% would be 8.8px) so it stays legible. The partners stay in S 14px.
