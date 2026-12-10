@@ -361,10 +361,18 @@
 </style>
 <style>
   /* ===== Section 03 · Our clients (from clients/v1, nested under #clients so nothing leaks into the hero) ===== */
-  /* v1.51: the section rises over the end of the hero's track, as a sheet over the pinned, dissolving picture, so it appears as section 2's
-     content leaves (scroll 1030 to 1390 at 1440x900) instead of after the whole dissolve. z-index 3: above the stage's own layers (1 to 2),
-     below the nav, the menus and the scrim (4 to 7). */
-  #clients { position: relative; z-index: 3; margin-top: -108vh; }
+  /* v1.51 (Michał: the section does not slide in; it stands in the viewport and only its elements are revealed).
+     The section is placed so that its top meets the viewport's top at scroll 158vh, just after section 2's content has gone (zero at about
+     154vh). Until then it is hidden (visibility), so it never moves in from below; from then on it is a normal section that scrolls on.
+     Its cream ground fades in under the elements (::before). It is as tall as the rest of the hero's track, so the page ends where it did.
+     z-index 3: above the stage's own layers (1 to 2), below the nav, the menus and the scrim (4 to 7). */
+  #clients { position: relative; z-index: 3; margin-top: -162vh; min-height: 162vh; }
+  #clients:not(.on) { visibility: hidden; }
+  /* the head, tabs and picture stand pinned in the viewport for 40vh of scroll while they are revealed, then scroll on to the bridge */
+  #clients .pin { height: 140vh; }
+  #clients .pin .view { position: sticky; top: var(--u8); }
+  #clients::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--light); opacity: 0; transition: opacity .8s ease; }
+  #clients.on::before { opacity: 1; }
   @keyframes c3chev { 0% { background-position: 50% 50%, 0 0; } 45% { background-position: calc(50% + 16px) 50%, 0 0; } 46% { background-position: calc(50% - 16px) 50%, 0 0; } 100% { background-position: 50% 50%, 0 0; } }
   @keyframes c3rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes c3grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -386,7 +394,7 @@
     --line: 1px solid rgba(33, 33, 33, .14);       /* one hairline for the whole section */
     --u1: 8px; --u2: 16px; --u3: 24px; --u4: 32px; --u6: 48px; --u8: 64px;   /* 8px spacing scale */
   }
-  & { background: var(--light); color: var(--ink); font: var(--t-s); }
+  & { color: var(--ink); font: var(--t-s); }
 
   /* ---- Reveal (one style for the whole HP): 16px slide-in with fade, 0.9s; from below for content */
   .rv { opacity: 0; transform: translateY(16px); transition: opacity .9s var(--ease), transform .9s var(--ease); transition-delay: var(--d, 0s); }
@@ -546,6 +554,8 @@
   .bridge .btn { grid-column: 12; justify-self: end; }
 
   @media (max-width: 900px) {
+    .pin { height: auto; }
+    .pin .view { position: static; }
     .view { min-height: 0; }
     .head h2, .head p, .tabs, .cstage, .bridge p { grid-column: 1 / -1; }
     .bridge p { white-space: normal; }
@@ -631,7 +641,7 @@
     </div></div>
 </section>
 <section class="clients" id="clients" aria-labelledby="clients-h">
-  <div class="view">
+  <div class="pin"><div class="view">
     <div class="grid head">
       <p class="eyebrow rv" id="eb">The teams we grow alongside, and what each of them set out to do.</p>
       <h2 id="clients-h" class="rv">Companies that ask <span class="lead2">us to</span> <span class="frag" data-scale="1200">be at our best.</span></h2>
@@ -686,7 +696,7 @@
         </div></div>
       </div>
     </div>
-  </div>
+  </div></div>
 
   <div class="grid bridge">
     <p class="rv" id="bp">Those were the ambitions. <span class="frag" data-scale="600">Here is what came of them.</span></p>
@@ -1485,14 +1495,22 @@ function once(target, threshold, fn) {
   const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); fn(); } }, { threshold });
   o.observe(target);
 }
-once(root.querySelector(".head"), .5, () => {
+function startHead() {
   at(document.getElementById("eb"), 0);
   at(document.getElementById("clients-h"), .15);
   buildFrag(root.querySelector("#clients-h .frag"), .6);
   at(root.querySelector("#clients-h .lead2"), .6);   // together with the first built letters
   at(root.querySelector(".cstage"), .55);
   root.querySelectorAll(".tab").forEach((t, i) => at(t, .75 + i * .09));
-});
+}
+// the section is placed in the viewport (see the CSS) and shows when its top reaches the viewport's top; the head's reveal starts a beat later
+let headStarted = false;
+const syncOn = () => {
+  const on = root.getBoundingClientRect().top <= 2;
+  root.classList.toggle("on", on);
+  if (on && !headStarted) { headStarted = true; setTimeout(startHead, 250); }
+};
+addEventListener("scroll", syncOn, { passive: true }); addEventListener("resize", syncOn); syncOn();
 once(root.querySelector(".bridge"), .6, () => {
   at(document.getElementById("bp"), 0);
   buildFrag(root.querySelector("#bp .frag"), .35);

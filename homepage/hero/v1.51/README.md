@@ -9,7 +9,9 @@ v1.50d (hero, section 2) unchanged, with section 03 "Our clients" in place of th
 - **Markup:** the section sits after the hero track as `<section id="clients">`. Its picture is renamed `.cstage` (the hero already has `.stage`).
 - **CSS:** the whole section stylesheet is nested under `#clients` (native CSS nesting), with its own tokens defined on `#clients`, so nothing leaks into the hero and the hero's rules do not reach the section. Keyframes are renamed `c3chev`, `c3rise`, `c3grow`, `c3load`.
 - **JS:** a separate module; every query is scoped to `#clients`. It has its own dither canvas (the cover C at `../v1.1/img/cover-c.jpg`, paused while out of view). It runs its reveal when the section scrolls in.
-- **When it appears (Michał: as section 2's content leaves, with a small delay):** the section rises over the end of the hero's track (`margin-top: -108vh`, `z-index: 3`), as a sheet over the pinned, still dissolving picture. Measured at 1440x900: section 2's content fades out between scroll 1030 and 1390; the section's head enters at about 1250 (opacity of the content 0.06) and its reveal starts then. The hero's own timing is unchanged. The page is now 2972px tall (was 3944).
+- **It does not slide in (Michał: the section stands in the viewport and only its elements are revealed).** The section is placed so that its top meets the viewport's top at scroll 160vh (1438px at 1440x900), just after section 2's content is gone (zero at about 154vh). Before that it is `visibility: hidden`, so it never moves in from below; its cream ground fades in under it (.8s) and the head's reveal starts 250ms later. The hero's own timing is unchanged and the page ends where it did (2910px; was 2880 in the placeholder version).
+- **Pinned while it reveals:** the head, tabs and picture (`.pin .view`, sticky at 64px) stand still for 40vh of scroll (1450 to about 1850 at 1440x900), then scroll on to the bridge. On mobile (<900px) nothing is pinned.
+- `z-index: 3`: above the stage's own layers (1 to 2), below the nav, menus and scrim (4 to 7).
 
 ## Checked (1440x900)
 
