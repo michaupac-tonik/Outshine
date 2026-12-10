@@ -21,3 +21,8 @@ v1.50d (hero, section 2) unchanged, with section 03 "Our clients" in place of th
 ## Not checked
 
 1280, 1920, mobile; the tabs' hover and click inside this page; the section's own gap to the footer (there is none yet).
+
+## v1.51b
+
+- **Lower section, clear of the nav:** the view follows its content instead of the viewport's height (662px at 1440x900, was 836), the gap under the headline is `clamp(40px, 6vh, 64px)` (was 9vh up to 104px). Its top is `--ctop` = 96px, so the headline starts 50px under the nav's bottom edge (46px) both before and while it is pinned. If a viewport is lower than the section, the section simply runs on and scrolls; nothing is squeezed to fit.
+- **"be at our best." no longer stays when scrolling back:** the letters built from pixels had their own `visibility: visible`, which overrode the hidden section. Now they are hidden with it, and scrolling back above the section resets the reveal (letters, rising elements, bridge), so it plays again on the way down. Measured: back at 1000px, `done` letters 0 and hidden; down again, 12 of 12 built.

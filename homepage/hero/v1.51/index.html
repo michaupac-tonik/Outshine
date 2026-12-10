@@ -366,11 +366,11 @@
      154vh). Until then it is hidden (visibility), so it never moves in from below; from then on it is a normal section that scrolls on.
      Its cream ground fades in under the elements (::before). It is as tall as the rest of the hero's track, so the page ends where it did.
      z-index 3: above the stage's own layers (1 to 2), below the nav, the menus and the scrim (4 to 7). */
-  #clients { position: relative; z-index: 3; margin-top: -162vh; min-height: 162vh; }
-  #clients:not(.on) { visibility: hidden; }
+  #clients { --ctop: calc(var(--u8) + var(--u4)); position: relative; z-index: 3; margin-top: -162vh; min-height: 162vh; }
+  #clients:not(.on), #clients:not(.on) .frag .c { visibility: hidden; }
   /* the head, tabs and picture stand pinned in the viewport for 40vh of scroll while they are revealed, then scroll on to the bridge */
   #clients .pin { height: 140vh; }
-  #clients .pin .view { position: sticky; top: var(--u8); }
+  #clients .pin .view { position: sticky; top: var(--ctop); min-height: 0; }
   #clients::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--light); opacity: 0; transition: opacity .8s ease; }
   #clients.on::before { opacity: 1; }
   @keyframes c3chev { 0% { background-position: 50% 50%, 0 0; } 45% { background-position: calc(50% + 16px) 50%, 0 0; } 46% { background-position: calc(50% - 16px) 50%, 0 0; } 100% { background-position: 50% 50%, 0 0; } }
@@ -421,12 +421,12 @@
 
   /* ---- Section 03. One container, equal margins; 12 columns; 8px spacing scale; one hairline; one radius (8px).
      Type: the hero's own scale. Headline Redaction (smaller here than in the hero), L 22, S 14. */
-  & { padding: var(--u8) var(--pad) 0; }
+  & { padding: var(--ctop) var(--pad) 0; }
   .grid { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--pad); }
-  .view { min-height: calc(100vh - var(--u8)); display: grid; grid-template-rows: auto 1fr; padding-bottom: var(--pad); }   /* tabs and picture fit one screen */
+  .view { display: grid; grid-template-rows: auto 1fr; padding-bottom: var(--pad); }   /* tabs and picture fit one screen */
   /* the head breaks the grid on purpose: the eyebrow sits in the tabs' column, the headline starts where the shortest
      descriptor starts (--hx, measured in JS), so it begins mid-column, over the gap and the picture */
-  .head { padding-bottom: clamp(56px, 9vh, 104px); align-items: end; align-items: last baseline; --hx: 0px; }   /* the eyebrow's last baseline sits on the headline's last baseline */
+  .head { padding-bottom: clamp(40px, 6vh, 64px); align-items: end; align-items: last baseline; --hx: 0px; }   /* the eyebrow's last baseline sits on the headline's last baseline */
   .head .eyebrow { grid-column: 1 / span 4; grid-row: 1; color: var(--ink-2); max-width: calc(var(--hx) - var(--pad)); }
   .head h2 { grid-column: 1 / span 11; grid-row: 1; margin-left: var(--hx); max-width: 15em; font: 400 clamp(36px, 3.6vw, 64px)/1 "R10", Georgia, serif; letter-spacing: -.025em; }
 
@@ -1490,7 +1490,8 @@ function buildFrag(f, t0) {
 // reveal: one clock per group, started when the group scrolls into view. Elements rise in turn (16px, 0.9s);
 // the headline's last words are built from pixels; the tabs follow the picture; the interface's own animations
 // start when the picture arrives (they wait for .cstage.in).
-const at = (el, t) => rm ? el.classList.add("in") : setTimeout(() => el.classList.add("in"), t * 1000);
+const timers = [];
+const at = (el, t) => rm ? el.classList.add("in") : timers.push(setTimeout(() => el.classList.add("in"), t * 1000));
 function once(target, threshold, fn) {
   const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); fn(); } }, { threshold });
   o.observe(target);
@@ -1508,14 +1509,25 @@ let headStarted = false;
 const syncOn = () => {
   const on = root.getBoundingClientRect().top <= 2;
   root.classList.toggle("on", on);
-  if (on && !headStarted) { headStarted = true; setTimeout(startHead, 250); }
+  if (on && !headStarted) { headStarted = true; timers.push(setTimeout(startHead, 250)); }
+  if (!on && headStarted) reset();   // scrolling back above the section: everything leaves, and plays again on the way down
 };
+// back to the state before the reveal: letters built from pixels are removed, rising elements go back down
+function reset() {
+  headStarted = false; timers.splice(0).forEach(clearTimeout);
+  root.querySelectorAll(".frag .c").forEach((c) => { clearTimeout(c.t); c.cv?.remove(); c.cv = null; c.classList.remove("px", "done"); });
+  root.querySelectorAll(".rv.in, .lead2.in").forEach((e) => e.classList.remove("in"));
+  armBridge();
+}
 addEventListener("scroll", syncOn, { passive: true }); addEventListener("resize", syncOn); syncOn();
-once(root.querySelector(".bridge"), .6, () => {
-  at(document.getElementById("bp"), 0);
-  buildFrag(root.querySelector("#bp .frag"), .35);
-  at(document.getElementById("bb"), 1.1);
-});
+function armBridge() {
+  once(root.querySelector(".bridge"), .6, () => {
+    at(document.getElementById("bp"), 0);
+    buildFrag(root.querySelector("#bp .frag"), .35);
+    at(document.getElementById("bb"), 1.1);
+  });
+}
+armBridge();
 </script>
 </body>
 </html>
